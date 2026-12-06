@@ -134,7 +134,13 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+                "proguard-strip-logs.pro",
+            )
+            // Native code writes nothing to logcat either (see cpp/dextop_no_log.h).
+            externalNativeBuild { cmake { arguments += "-DDEXTOP_STRIP_LOGS=ON" } }
         }
     }
 }
