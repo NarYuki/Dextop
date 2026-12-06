@@ -3310,6 +3310,41 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get androidDisplayTileLabel => 'Ecrã Dextop';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting =>
+      'O ponteiro virtual parou. A ligar novamente…';
+
+  @override
+  String get nativeVirtualPointerRecovered =>
+      'O ponteiro virtual voltou a ligar-se';
+
+  @override
+  String get uiRunningVirtualPointerStopped =>
+      'Em execução · Ponteiro virtual parado (a ligar novamente)';
+
+  @override
+  String get uiGestureFingerCount => 'Número de dedos do gesto';
+
+  @override
+  String get uiGestureThreeFingers => 'Três dedos';
+
+  @override
+  String get uiGestureFourFingers => 'Quatro dedos';
+
+  @override
+  String get uiPenDirectInput => 'Entrada direta com caneta';
+
+  @override
+  String get uiPenDirectInputHint =>
+      'A S Pen ou outra caneta atua onde toca em todos os modos; os dedos continuam a ser um touchpad';
+
+  @override
+  String get uiFloatingMenuButton => 'Botão de menu';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      'Tocar no ecrã com um dedo mostra, durante alguns segundos, um botão que abre o menu. Arraste-o para qualquer lado; solte-o perto de uma margem para o fixar nela';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -6616,4 +6651,39 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get androidDisplayTileLabel => 'Tela Dextop';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting =>
+      'O ponteiro virtual parou. Reconectando…';
+
+  @override
+  String get nativeVirtualPointerRecovered =>
+      'O ponteiro virtual foi reconectado';
+
+  @override
+  String get uiRunningVirtualPointerStopped =>
+      'Em execução · Ponteiro virtual parado (reconectando)';
+
+  @override
+  String get uiGestureFingerCount => 'Número de dedos do gesto';
+
+  @override
+  String get uiGestureThreeFingers => 'Três dedos';
+
+  @override
+  String get uiGestureFourFingers => 'Quatro dedos';
+
+  @override
+  String get uiPenDirectInput => 'Entrada direta com caneta';
+
+  @override
+  String get uiPenDirectInputHint =>
+      'A S Pen ou outra caneta atua onde toca em todos os modos; os dedos continuam sendo um touchpad';
+
+  @override
+  String get uiFloatingMenuButton => 'Botão de menu';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      'Tocar na tela com um dedo mostra, por alguns segundos, um botão que abre o menu. Arraste-o para qualquer lugar; solte-o perto de uma borda para prendê-lo nela';
 }

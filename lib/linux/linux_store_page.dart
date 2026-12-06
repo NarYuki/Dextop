@@ -190,7 +190,8 @@ class LinuxStore extends ChangeNotifier {
 
   Future<void> load({bool refresh = false, String? language}) async {
     if (language != null) _language = language;
-    loading = true;
+    // A refresh keeps the current list on screen while new catalogs arrive.
+    loading = apps.isEmpty;
     catalogLoading = true;
     error = null;
     sourceErrors.clear();
@@ -218,15 +219,11 @@ class LinuxStore extends ChangeNotifier {
       sources =
           ((await _channel.invokeMapMethod<String, bool>('storeSources')) ??
           const {'apt': true});
-      final ready = (await state)?['ready'] as Map?;
-      unprepared = [
-        if (ready != null)
-          for (final name in ['deb-get', 'flathub'])
-            if (sources[name] == true && ready[name] != true) name,
-      ];
-      final catalogSources = [
+      // Which sources are set up comes from the container, which may still be starting;
+      // the APT catalog (usually cached) does not wait for it.
+      var catalogSources = [
         for (final name in ['apt', 'deb-get', 'flathub'])
-          if (sources[name] == true && !unprepared.contains(name)) name,
+          if (sources[name] == true) name,
       ];
       catalogTotal = catalogSources.length;
       void catalogStatus(String name, StoreCatalogProgress progress) {
@@ -252,6 +249,22 @@ class LinuxStore extends ChangeNotifier {
           sourceErrors.add('APT: $e');
         }
       }
+      if (loaded.isNotEmpty) {
+        apps = List.of(loaded);
+        loading = false;
+        notifyListeners();
+      }
+      final ready = (await state)?['ready'] as Map?;
+      unprepared = [
+        if (ready != null)
+          for (final name in ['deb-get', 'flathub'])
+            if (sources[name] == true && ready[name] != true) name,
+      ];
+      catalogSources = [
+        for (final name in catalogSources)
+          if (!unprepared.contains(name)) name,
+      ];
+      catalogTotal = catalogSources.length;
       await settings;
       for (final name in ['deb-get', 'flathub']) {
         // Sources not set up in this container are offered on the setup screen instead.
@@ -313,7 +326,16 @@ class LinuxStore extends ChangeNotifier {
       if (loaded.isEmpty && sourceErrors.isNotEmpty) {
         error = sourceErrors.join('\n');
       }
+      // The catalog is usable now; installed and upgradable states follow.
+      loading = false;
       notifyListeners();
+      // Jobs queued before this Store was opened (or from another one) show in its queue.
+      if (await _hasActiveJobs()) {
+        _poll ??= Timer.periodic(
+          const Duration(milliseconds: 500),
+          (_) => _pollJobs(),
+        );
+      }
       await refreshPackages(refresh: refresh);
     } catch (e) {
       error = '$e';
@@ -451,6 +473,23 @@ class LinuxStore extends ChangeNotifier {
   }
 
   /// What keeps apt from working: (kind, detail) with kind "interrupted", "broken" or "locked".
+  Future<bool> _hasActiveJobs() async {
+    if (jobs.values.isNotEmpty) return true;
+    try {
+      final list =
+          await _channel.invokeListMethod<Object?>('storeJobs', {
+            'id': container.id,
+            'peek': true,
+          }) ??
+          const [];
+      return list.cast<Map<Object?, Object?>>().any(
+        (job) => job['state'] == 'running' || job['state'] == 'queued',
+      );
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<List<(String, String)>> diagnose() async {
     try {
       final list =
@@ -574,7 +613,10 @@ class LinuxStore extends ChangeNotifier {
       if (externalUpdates.isNotEmpty) await run(action, externalUpdates);
       if (sources['apt'] != true) return externalUpdates.isNotEmpty;
     }
-    if (!repair) {
+    // While another job of this container runs or waits, apt is locked and dpkg looks
+    // interrupted by design: queue behind it instead of offering a repair that would
+    // run dpkg next to the live install.
+    if (!repair && !await _hasActiveJobs()) {
       final issues = await diagnose();
       if (issues.isNotEmpty) {
         final agreed = await confirmRepair?.call(issues) ?? false;
@@ -1115,6 +1157,8 @@ class _LinuxStorePageState extends State<LinuxStorePage> {
                 ),
               Expanded(
                 child: M3ERefreshIndicator.contained(
+                  // The default (about 64 px) refreshed on a slight upward flick.
+                  contentDragOffset: 160,
                   onRefresh: () => store.load(refresh: true),
                   child: _body(updates),
                 ),
@@ -1229,7 +1273,7 @@ class _LinuxStorePageState extends State<LinuxStorePage> {
     String t(String key) => linuxText(context, key);
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       children: [
         Icon(
           M3EIcons.download_rounded,
@@ -2122,7 +2166,7 @@ class _Progress extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       decoration: BoxDecoration(
         color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2206,7 +2250,7 @@ class _SideItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: selected ? scheme.secondaryContainer : const Color(0x00000000),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

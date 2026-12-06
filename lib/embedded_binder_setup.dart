@@ -347,12 +347,12 @@ class _StepCard extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: last ? 0 : 18),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: active
                         ? colors.primaryContainer.withValues(alpha: .36)
                         : colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: active
                           ? color.withValues(alpha: .45)

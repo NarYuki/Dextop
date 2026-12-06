@@ -3162,4 +3162,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get androidDisplayTileLabel => 'Dextop 디스플레이';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting =>
+      '가상 포인터가 중지되었습니다. 다시 연결하는 중…';
+
+  @override
+  String get nativeVirtualPointerRecovered => '가상 포인터가 다시 연결되었습니다';
+
+  @override
+  String get uiRunningVirtualPointerStopped => '실행 중 · 가상 포인터 중지됨(다시 연결하는 중)';
+
+  @override
+  String get uiGestureFingerCount => '제스처 손가락 수';
+
+  @override
+  String get uiGestureThreeFingers => '세 손가락';
+
+  @override
+  String get uiGestureFourFingers => '네 손가락';
+
+  @override
+  String get uiPenDirectInput => '펜 직접 입력';
+
+  @override
+  String get uiPenDirectInputHint =>
+      'S펜 등 스타일러스는 모든 모드에서 닿은 위치를 바로 조작하며, 손가락은 터치패드로 유지됩니다';
+
+  @override
+  String get uiFloatingMenuButton => '메뉴 버튼';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      '손가락으로 화면을 터치하면 메뉴를 여는 버튼이 몇 초 동안 표시됩니다. 원하는 곳으로 드래그할 수 있고, 가장자리 근처에서 놓으면 가장자리에 붙습니다';
 }

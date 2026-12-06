@@ -9,8 +9,8 @@ extension _ResolutionUi on _HomeScreenState {
           headline: profile.name,
           supportingText: profile.detail,
           trailing: const Icon(M3EIcons.expand_more_rounded),
-          enabled: !active,
-          onTap: active ? null : showResolutionSheet,
+          // Open while the desktop runs too: its magnification applies live.
+          onTap: showResolutionSheet,
         ),
       ],
     );
@@ -68,8 +68,8 @@ extension _ResolutionUi on _HomeScreenState {
                   M3ECard(
                     variant: M3ECardVariant.filled,
                     color: colors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(24),
-                    padding: const EdgeInsets.all(18),
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -83,9 +83,9 @@ extension _ResolutionUi on _HomeScreenState {
                             Expanded(
                               child: Text(
                                 currentLocalizations().displayMagnification,
-                                style: Theme.of(
-                                  sheetContext,
-                                ).textTheme.titleMedium,
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .titleMedium,
                               ),
                             ),
                             DextopStatusPill(
@@ -109,22 +109,15 @@ extension _ResolutionUi on _HomeScreenState {
                           max: 200,
                           divisions: 10,
                           label: '$workspaceMagnificationPercent%',
-                          enabled: !active,
-                          onChanged: active
-                              ? null
-                              : (value) {
-                                  setSheetState(
-                                    () => workspaceMagnificationPercent =
-                                        value.round(),
-                                  );
-                                },
-                          onChangeEnd: active
-                              ? null
-                              : (value) async {
-                                  await setWorkspaceMagnification(
-                                    value.round(),
-                                  );
-                                },
+                          onChanged: (value) {
+                            setSheetState(
+                              () =>
+                                  workspaceMagnificationPercent = value.round(),
+                            );
+                          },
+                          onChangeEnd: (value) async {
+                            await setWorkspaceMagnification(value.round());
+                          },
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -159,15 +152,12 @@ extension _ResolutionUi on _HomeScreenState {
                               subtitle: currentLocalizations()
                                   .magnifyWindowsWithDisplayDescription,
                               value: magnifyWindowsWithDisplay,
-                              enabled: !active,
-                              onChanged: active
-                                  ? null
-                                  : (value) async {
-                                      setSheetState(
-                                        () => magnifyWindowsWithDisplay = value,
-                                      );
-                                      await setMagnifyWindowsWithDisplay(value);
-                                    },
+                              onChanged: (value) async {
+                                setSheetState(
+                                  () => magnifyWindowsWithDisplay = value,
+                                );
+                                await setMagnifyWindowsWithDisplay(value);
+                              },
                             ),
                           ],
                         ),
@@ -192,17 +182,22 @@ extension _ResolutionUi on _HomeScreenState {
                             variant: M3EIconButtonVariant.standard,
                             tooltip: currentLocalizations().uiEdit,
                             icon: const Icon(M3EIcons.edit_rounded),
-                            onPressed: () async {
-                              Navigator.pop(sheetContext);
-                              await showResolutionEditor(item);
-                            },
+                            onPressed: active
+                                ? null
+                                : () async {
+                                    Navigator.pop(sheetContext);
+                                    await showResolutionEditor(item);
+                                  },
                           ),
-                          onTap: () async {
-                            mutate(() => profile = item);
-                            await _saveProfiles();
-                            if (!sheetContext.mounted) return;
-                            Navigator.pop(sheetContext);
-                          },
+                          // The resolution itself only changes between sessions.
+                          onTap: active
+                              ? null
+                              : () async {
+                                  mutate(() => profile = item);
+                                  await _saveProfiles();
+                                  if (!sheetContext.mounted) return;
+                                  Navigator.pop(sheetContext);
+                                },
                         ),
                     ],
                   ),
@@ -210,10 +205,12 @@ extension _ResolutionUi on _HomeScreenState {
                   M3EButton.filled(
                     size: M3EButtonSize.md,
                     icon: const Icon(M3EIcons.add_rounded),
-                    onPressed: () async {
-                      Navigator.pop(sheetContext);
-                      await showResolutionEditor(null);
-                    },
+                    onPressed: active
+                        ? null
+                        : () async {
+                            Navigator.pop(sheetContext);
+                            await showResolutionEditor(null);
+                          },
                     label: Text(currentLocalizations().customAdd),
                   ),
                 ],

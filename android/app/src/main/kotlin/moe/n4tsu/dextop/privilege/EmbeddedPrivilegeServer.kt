@@ -25,13 +25,9 @@ object EmbeddedPrivilegeServer {
         val key = System.`in`.bufferedReader().readLine()
         val payload = Bundle().apply { if (key != null) putString(PublisherKeys.EXTRA, key) }
         Looper.prepareMainLooper()
-        // An app update deletes the APK this process was started from. Exit then even if the main
-        // thread is stuck publishing to a provider that is being replaced.
+        // An app update deletes the APK this process was started from. The process keeps running
+        // (its code is already loaded) until the updated app asks it to start its replacement.
         val apk = System.getenv("CLASSPATH")?.substringBefore(':')?.takeIf { it.isNotBlank() }
-        if (apk != null) Thread({
-            while (File(apk).exists()) Thread.sleep(5_000L)
-            kotlin.system.exitProcess(0)
-        }, "DextopApkWatch").apply { isDaemon = true }.start()
         HiddenApiBypass.addHiddenApiExemptions("Landroid/app/", "Landroid/content/", "Landroid/os/", "Landroid/window/")
         val server = RuntimeBinder()
         val handler = Handler(Looper.getMainLooper())
@@ -41,6 +37,9 @@ object EmbeddedPrivilegeServer {
                 publishBinder("$packageName.embedded_privilege", server,
                     argument = apk, payload = payload)
             }.getOrNull()
+            response?.getString(EmbeddedPrivilegeProvider.UPGRADE_COMMAND)?.let { command ->
+                upgrade(packageName, server, command, response.getString(EmbeddedPrivilegeProvider.UPGRADE_KEY).orEmpty())
+            }
             // The app already has a live server, or this one runs an outdated APK.
             if (response?.getBoolean("retire") == true) kotlin.system.exitProcess(0)
             val lifecycle = response
@@ -65,6 +64,20 @@ object EmbeddedPrivilegeServer {
         }
         publishAndWatch()
         Looper.loop()
+    }
+
+    /** Starts the updated APK's runtime, tells the app its PID, and leaves. */
+    private fun upgrade(packageName: String, server: Binder, command: String, key: String): Nothing {
+        val output = runCatching {
+            val process = ProcessBuilder("/system/bin/sh", "-c", command).redirectErrorStream(true).start()
+            process.outputStream.bufferedWriter().use { it.write(key + "\n") }
+            process.inputStream.bufferedReader().readText().also { process.waitFor() }
+        }.getOrElse { "" }
+        runCatching {
+            publishBinder("$packageName.embedded_privilege", server,
+                method = EmbeddedPrivilegeProtocol.upgradedMethod, argument = output)
+        }
+        kotlin.system.exitProcess(0)
     }
 
     /** PR_SET_DUMPABLE 0: other processes of the shell user can no longer attach to or read this one. */
@@ -158,6 +171,19 @@ object EmbeddedPrivilegeServer {
                     reply?.writeString(result.output)
                     reply?.writeString(result.error)
                     true
+                }
+                EmbeddedPrivilegeProtocol.transactBinder -> {
+                    val target = data.readStrongBinder() ?: error("Missing binder")
+                    val remoteCode = data.readInt()
+                    val remoteFlags = data.readInt()
+                    val nested = Parcel.obtain()
+                    try {
+                        nested.appendFrom(data, data.dataPosition(), data.dataAvail())
+                        nested.setDataPosition(0)
+                        target.transact(remoteCode, nested, reply, remoteFlags)
+                    } finally {
+                        nested.recycle()
+                    }
                 }
                 EmbeddedPrivilegeProtocol.transactInputService -> {
                     val remoteCode = data.readInt()

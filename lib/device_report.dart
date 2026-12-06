@@ -143,6 +143,7 @@ class _DeviceReportPageState extends State<DeviceReportPage> {
       ..writeln('| Model | `${_value('model')}` |')
       ..writeln('| Device codename | `${_value('device')}` |')
       ..writeln('| Product | `${_value('product')}` |')
+      ..writeln('| Sales code (CSC) | `${_value('salesCode')}` |')
       ..writeln(
         '| Android | Android ${_value('android')} (API ${_value('sdk')}) |',
       )
@@ -235,8 +236,8 @@ class _DeviceReportPageState extends State<DeviceReportPage> {
             children: [
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
-                padding: const EdgeInsets.all(18),
+                borderRadius: BorderRadius.circular(20),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

@@ -779,7 +779,6 @@ class _LinuxIntegrationsPanelState extends State<LinuxIntegrationsPanel> {
                     'printing' => M3EIcons.print_rounded,
                     _ => M3EIcons.settings_applications_rounded,
                   }),
-                  trailing: const Icon(M3EIcons.chevron_right_rounded),
                   onTap: () async {
                     await Navigator.of(context).push<void>(
                       MaterialPageRoute(

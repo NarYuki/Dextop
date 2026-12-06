@@ -1025,5 +1025,15 @@
   },
   "nativeShortcutStartDisplayLong": "Iniciar ou parar a tela virtual do Dextop",
   "nativeShortcutStartDisplay": "Iniciar Dextop",
-  "androidDisplayTileLabel": "Tela Dextop"
+  "androidDisplayTileLabel": "Tela Dextop",
+  "nativeVirtualPointerStoppedReconnecting": "O ponteiro virtual parou. Reconectando…",
+  "nativeVirtualPointerRecovered": "O ponteiro virtual foi reconectado",
+  "uiRunningVirtualPointerStopped": "Em execução · Ponteiro virtual parado (reconectando)",
+  "uiGestureFingerCount": "Número de dedos do gesto",
+  "uiGestureThreeFingers": "Três dedos",
+  "uiGestureFourFingers": "Quatro dedos",
+  "uiPenDirectInput": "Entrada direta com caneta",
+  "uiPenDirectInputHint": "A S Pen ou outra caneta atua onde toca em todos os modos; os dedos continuam sendo um touchpad",
+  "uiFloatingMenuButton": "Botão de menu",
+  "uiFloatingMenuButtonHint": "Tocar na tela com um dedo mostra, por alguns segundos, um botão que abre o menu. Arraste-o para qualquer lugar; solte-o perto de uma borda para prendê-lo nela"
 }

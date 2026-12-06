@@ -47,8 +47,8 @@ class AppInfoPage extends StatelessWidget {
       children: [
         M3ECard(
           variant: M3ECardVariant.filled,
-          borderRadius: BorderRadius.circular(26),
-          padding: const EdgeInsets.all(24),
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               ClipRRect(
@@ -74,8 +74,9 @@ class AppInfoPage extends StatelessWidget {
               else
                 Text(
                   appVersion.isEmpty ? '—' : appVersion,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),
@@ -92,7 +93,7 @@ class AppInfoPage extends StatelessWidget {
             final notifications = info?['embeddedNotificationGranted'] == true;
             return M3ECard(
               variant: M3ECardVariant.filled,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(20),
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,13 +180,16 @@ class AppInfoPage extends StatelessWidget {
               enabled: !checking,
               onTap: checking ? null : onCheck,
             ),
-            // Beta builds always follow pre-releases, so the switch is only
-            // offered on stable GitHub builds.
-            if (onReceivePreReleasesChanged != null &&
-                !(appVersion.isNotEmpty && isPreRelease(appVersion)))
-              _PreReleaseSwitch(
-                initial: receivePreReleases,
-                onChanged: onReceivePreReleasesChanged!,
+            if (onReceivePreReleasesChanged != null)
+              DextopToggle(
+                icon: M3EIcons.science_outlined,
+                value: receivePreReleases,
+                onChanged: onReceivePreReleasesChanged,
+                title: linuxText(context, 'uiReceivePreReleases'),
+                subtitle: linuxText(
+                  context,
+                  'uiReceivePreReleasesDescription',
+                ),
               ),
           ],
         ),
@@ -203,7 +207,6 @@ class AppInfoPage extends StatelessWidget {
               leading: const Icon(M3EIcons.description_outlined),
               headline: l.licenses,
               supportingText: l.licensesDescription,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: currentLocalizations().appName,
@@ -222,12 +225,11 @@ class AppInfoPage extends StatelessWidget {
               leading: const Icon(M3EIcons.article_outlined),
               headline: currentLocalizations().diagnosticLog,
               supportingText: currentLocalizations().diagnosticLogDescription,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap:
                   onOpenDiagnosticLog ??
-                  () => Navigator.of(
-                    context,
-                  ).push(dextopRoute<void>(_DiagnosticLogPage(bridge: bridge))),
+                  () => Navigator.of(context).push(
+                    dextopRoute<void>(_DiagnosticLogPage(bridge: bridge)),
+                  ),
             ),
           ],
         ),
@@ -237,7 +239,6 @@ class AppInfoPage extends StatelessWidget {
             M3EListItem(
               leading: const Icon(M3EIcons.science_outlined),
               headline: currentLocalizations().uiExperimentalFeatures,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 dextopRoute<void>(
                   _ExperimentalFeaturesPage(
@@ -289,7 +290,10 @@ class _ExperimentalFeaturesPage extends StatelessWidget {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        DisplayEnvironmentSettingsCard(bridge: bridge, showConvenience: false),
+        DisplayEnvironmentSettingsCard(
+          bridge: bridge,
+          showConvenience: false,
+        ),
         const SizedBox(height: 12),
         _MacosCompatibilityExperimentalTile(onChanged: onChanged),
         const SizedBox(height: 12),
@@ -588,8 +592,8 @@ class _DiagnosticLogPageState extends State<_DiagnosticLogPage> {
               children: [
                 M3ECard(
                   variant: M3ECardVariant.filled,
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.all(18),
+                  borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.all(16),
                   child: SelectableText(
                     report,
                     style: const TextStyle(
@@ -678,32 +682,4 @@ class _KeepAwakeTileState extends State<_KeepAwakeTile> {
 void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const OverlayApp());
-}
-
-/// Keeps its own value: the page is pushed with a snapshot of the parent's
-/// state, so a plain switch would never redraw after a tap.
-class _PreReleaseSwitch extends StatefulWidget {
-  const _PreReleaseSwitch({required this.initial, required this.onChanged});
-
-  final bool initial;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_PreReleaseSwitch> createState() => _PreReleaseSwitchState();
-}
-
-class _PreReleaseSwitchState extends State<_PreReleaseSwitch> {
-  late var _value = widget.initial;
-
-  @override
-  Widget build(BuildContext context) => DextopToggle(
-    icon: M3EIcons.science_outlined,
-    value: _value,
-    onChanged: (value) {
-      setState(() => _value = value);
-      widget.onChanged(value);
-    },
-    title: linuxText(context, 'uiReceivePreReleases'),
-    subtitle: linuxText(context, 'uiReceivePreReleasesDescription'),
-  );
 }

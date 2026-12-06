@@ -95,6 +95,8 @@ internal abstract class CompositedWindowShell(
         /** Unchanged polls (3 s at the full rate) before slowing down. */
         private const val QUIET_POLLS = 6
         private const val EMPTY_CLOSE_MS = 900L
+        /** See lateDisplayRelease: past the system's one-second destroy timeout for a removed task. */
+        private const val CLOSED_TASK_DISPLAY_LINGER_MS = 1_300L
         private const val LAUNCH_TIMEOUT_MS = 7_000L
         /** How long a task must stay over a window's own before it gets a window of its own. */
         private const val STACKED_SPLIT_MS = 600L
@@ -265,7 +267,7 @@ internal abstract class CompositedWindowShell(
     private fun resolveAutoPalette(): PlasmaPalette {
         if (book) return BookTheme.palette(service, settings)
         if (!autoMode) return PlasmaTheme.resolve(service, settings)
-        val scheme = service.getSharedPreferences("dextop_auto_ui", Context.MODE_PRIVATE).getString("theme","dark") ?: "dark"
+        val scheme = service.getSharedPreferences("dextop_auto_ui", Context.MODE_PRIVATE).getString("theme","system") ?: "system"
         return PlasmaTheme.resolve(service, settings.copy(colorScheme=scheme))
     }
     private fun buildAutoUi() {
@@ -294,6 +296,12 @@ internal abstract class CompositedWindowShell(
     override fun tasks(): List<AutoTask> = windows.filter { !it.closing }.sortedByDescending { it.lastActivated }
         .map { AutoTask(it.id,it.title,it.icon,it.packageName) }
     override fun launchAuto(packageName: String,pane: Int?) {
+        // An app already open on the phone is taken over as it is, not started again.
+        if (!packageName.startsWith("linux")) autoPhoneTasks().firstOrNull { it.packageName == packageName }?.let {
+            autoAdoptPhoneTask(it, pane)
+            autoUi?.hidePage()
+            return
+        }
         if (pane != null) workspace.focus(pane)
         pendingAutoPane = pane ?: workspace.focusedPane
         launch(packageName)
@@ -512,6 +520,11 @@ internal abstract class CompositedWindowShell(
         if (book && (window.maximized || window.tile != TileZone.NONE || window.linuxFullscreen)) 0f else windowCornerRadius()
     override val bookStyle get() = book
     override val autoControls get() = systemControls
+    private val packagesChanged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            appRepository.refresh { invalidateDesktopPanel(); if (autoMode) autoUi?.refreshPage() }
+        }
+    }
     override fun <T> autoLoad(owner: View, work: () -> T, done: (T) -> Unit) = trayWorker.load(owner, work, done)
     override fun autoOpenNotification(item: DextopNotification) { openNotification(item); autoUi?.hidePage() }
     override fun autoDismissNotification(item: DextopNotification) = dismissNotification(item)
@@ -713,6 +726,12 @@ internal abstract class CompositedWindowShell(
         if (!autoMode) ensureDefaults()
         buildRoot()
         LinuxContainerClient.addListener(linuxListener)
+        // Installed, removed or updated apps show up without reconnecting.
+        service.registerReceiver(packagesChanged, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED); addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        })
         // Auto lists the Linux applications but does not start every container's apps on connect.
         loadLinuxAppsCache()
         refreshLinuxApps(resumeWindows = !autoMode)
@@ -735,6 +754,7 @@ internal abstract class CompositedWindowShell(
         handler.removeCallbacksAndMessages(null)
         // Linux applications keep running; the next session shows their windows again.
         LinuxContainerClient.removeListener(linuxListener)
+        runCatching { service.unregisterReceiver(packagesChanged) }
         NotificationCenter.removeListener(notificationsChanged)
         val snapshot = windows.toList()
         windows.clear()
@@ -998,6 +1018,9 @@ internal abstract class CompositedWindowShell(
                     service, displayService, "DextopWindow-${window.id}", surface, w, h, dpi,
                     requestedRefreshRate = applicationDisplayRefreshRate(),
                     publicDisplay = !privateAppDisplays,
+                    // Dextop Auto's apps keep working in the car while the phone is locked.
+                    alwaysUnlocked = autoMode,
+                    virtualDevice = if (autoMode) moe.n4tsu.dextop.AutoVirtualDevice.current else null,
                 )
             }.onFailure { host.log("Plasma v2 window display failed: ${it.message}") }.getOrNull()
             handler.post {
@@ -1238,9 +1261,24 @@ internal abstract class CompositedWindowShell(
         if (autoMode) { workspace.remove(window.id);layoutAutoWorkspace();autoUi?.updateTasks() }
         val display = window.display
         window.display = null
-        if (display != null) runCatching { wmExecutor.execute { runCatching { display.attachment.release() } } }
+        if (display != null) {
+            if (lateDisplayRelease.remove(window.id)) {
+                Thread({
+                    Thread.sleep(CLOSED_TASK_DISPLAY_LINGER_MS)
+                    runCatching { display.attachment.release() }
+                }, "DextopAppDisplayRelease").apply { isDaemon = true; start() }
+            } else runCatching { wmExecutor.execute { runCatching { display.attachment.release() } } }
+        }
         invalidateDesktopPanel()
     }
+
+    /**
+     * Windows whose tasks were just asked to close: their display outlives them briefly. A task
+     * is gone from the task list at once but its activity takes up to a second to be destroyed;
+     * a display removed before that hands the dying activity to the phone's display, where the
+     * system plays its close transition across every display and the desktop flickers (HyperOS).
+     */
+    private val lateDisplayRelease = HashSet<Int>()
     // endregion
 
     // region input
@@ -3271,7 +3309,17 @@ internal abstract class CompositedWindowShell(
         }
         val display = window.displayId
         if (display >= 0) {
-            wmExecutor.execute { runCatching { bridge.tasks(display).forEach(bridge::close) } }
+            // Not the display's home (HyperOS runs SecondaryDisplayLauncher on every public
+            // display): removing that task makes the system start it again at once, in a
+            // transition that also takes the desktop's and the phone's displays, and the
+            // desktop flickers. It goes with the display.
+            lateDisplayRelease += window.id
+            wmExecutor.execute {
+                runCatching {
+                    bridge.tasks(display).filter { it.activityType != TaskBridge.ACTIVITY_TYPE_HOME }
+                        .forEach(bridge::close)
+                }
+            }
         }
         closeWindowNow(window)
     }

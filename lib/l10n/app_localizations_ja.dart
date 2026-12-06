@@ -3150,4 +3150,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get androidDisplayTileLabel => 'Dextopディスプレイ';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting =>
+      '仮想マウスが停止しました。再接続しています…';
+
+  @override
+  String get nativeVirtualPointerRecovered => '仮想マウスが再接続されました';
+
+  @override
+  String get uiRunningVirtualPointerStopped => '実行中・仮想マウス停止中（再接続しています）';
+
+  @override
+  String get uiGestureFingerCount => 'ジェスチャーの指の本数';
+
+  @override
+  String get uiGestureThreeFingers => '3本指';
+
+  @override
+  String get uiGestureFourFingers => '4本指';
+
+  @override
+  String get uiPenDirectInput => 'ペンで直接入力';
+
+  @override
+  String get uiPenDirectInputHint =>
+      'S Penなどのスタイラスは、どのモードでも触れた位置をそのまま操作します。指はタッチパッドのままです';
+
+  @override
+  String get uiFloatingMenuButton => 'メニューボタン';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      '画面を指でタッチすると、メニューを開くボタンが数秒間表示されます。ドラッグで好きな位置に置け、端の近くで離すと端に付きます';
 }

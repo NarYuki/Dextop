@@ -493,7 +493,6 @@ class _DisplayResolutionListPageState extends State<DisplayResolutionListPage> {
                       ),
                       headline: item.name,
                       supportingText: item.modeLabel,
-                      trailing: const Icon(M3EIcons.chevron_right_rounded),
                       onTap: () => Navigator.of(context).push(
                         dextopRoute<void>(
                           DisplayResolutionDetailPage(
@@ -657,8 +656,8 @@ class _DisplayResolutionDetailPageState
                     children: [
                       M3EListItem(
                         leading: const Icon(M3EIcons.info_outline_rounded),
-                        headline:
-                            currentLocalizations().displayDextopResolutionTitle,
+                        headline: currentLocalizations()
+                            .displayDextopResolutionTitle,
                         supportingText: currentLocalizations()
                             .displayDextopResolutionSummary,
                         supportingMaxLines: null,
@@ -999,10 +998,12 @@ class _DisplayTopologyEditorState extends State<DisplayTopologyEditor> {
     required ValueChanged<T>? onSelected,
   }) {
     final activeLabel = items
-        .firstWhere((entry) => entry.$1 == value, orElse: () => items.first)
+        .firstWhere(
+          (entry) => entry.$1 == value,
+          orElse: () => items.first,
+        )
         .$2;
-    void openPicker() =>
-        _pickSetting<T>(title, icon, value, items, onSelected!);
+    void openPicker() => _pickSetting<T>(title, icon, value, items, onSelected!);
     return M3EListItem(
       leading: Icon(icon),
       headline: title,
@@ -1193,8 +1194,10 @@ class _DisplayTopologyEditorState extends State<DisplayTopologyEditor> {
                 onSelected: !enabled
                     ? null
                     : (value) => applyDisplaySetting(
-                        () =>
-                            widget.bridge.setDisplayRotation(display.id, value),
+                        () => widget.bridge.setDisplayRotation(
+                          display.id,
+                          value,
+                        ),
                       ),
               ),
           ],
@@ -1215,7 +1218,7 @@ class _DisplayTopologyEditorState extends State<DisplayTopologyEditor> {
     if (error != null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1255,7 +1258,7 @@ class _DisplayTopologyEditorState extends State<DisplayTopologyEditor> {
             height: (constraints.maxHeight * .42).clamp(250.0, 390.0),
             child: M3ECard(
               variant: M3ECardVariant.elevated,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(20),
               padding: EdgeInsets.zero,
               child: _TopologyCanvas(
                 displays: displays,

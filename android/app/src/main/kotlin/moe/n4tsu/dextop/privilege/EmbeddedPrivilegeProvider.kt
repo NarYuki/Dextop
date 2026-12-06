@@ -62,6 +62,15 @@ class EmbeddedPrivilegeProvider : ContentProvider() {
                 putString("binderError", rotation.exceptionOrNull()?.message.orEmpty())
             }
         }
+        if (shellCaller && method == EmbeddedPrivilegeProtocol.upgradedMethod) {
+            // Only the runtime that was asked to upgrade may name its replacement's PID.
+            val from = upgradingPid
+            val bound = from > 0 && Binder.getCallingPid() == from &&
+                PublisherKeys.bindRuntime(requireNotNull(context), arg.orEmpty())
+            if (bound) upgradingPid = -1
+            android.util.Log.i("DextopPrivilege", "runtime upgrade from pid $from bound=$bound")
+            return Bundle().apply { putBoolean("accepted", bound) }
+        }
         if (!shellCaller || method != EmbeddedPrivilegeProtocol.providerMethod || extras == null) return null
         val binder = extras.getBinder(EmbeddedPrivilegeProtocol.providerBinder) ?: return null
         val expectedPid = PublisherKeys.runtimePid(requireNotNull(context))
@@ -78,6 +87,20 @@ class EmbeddedPrivilegeProvider : ContentProvider() {
         // Servers from an older APK, or extra servers started while one was still alive, retire
         // instead of retrying forever; otherwise every app restart leaves one more behind.
         val outdated = arg != requireNotNull(context).applicationInfo.sourceDir
+        // After an app update the running runtime still has the shell's privilege: it starts
+        // the new APK's runtime itself, so no Wireless debugging (or Wi-Fi) is needed again.
+        if (outdated && !DistributionPrivilegeRuntime.available && binder.isBinderAlive) {
+            val (command, key) = EmbeddedServerPayload.start(requireNotNull(context))
+            upgradingPid = Binder.getCallingPid()
+            upgradeStartedAt = android.os.SystemClock.elapsedRealtime()
+            android.util.Log.i("DextopPrivilege", "asking runtime pid $upgradingPid to start the updated APK")
+            return Bundle().apply {
+                putBoolean("accepted", false)
+                putBoolean("retire", false)
+                putString(UPGRADE_COMMAND, command)
+                putString(UPGRADE_KEY, key)
+            }
+        }
         val retire = outdated || DistributionPrivilegeRuntime.servedByOther(binder)
         val accepted = !retire && binder.isBinderAlive
         if (accepted) {
@@ -127,4 +150,14 @@ class EmbeddedPrivilegeProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
+    internal companion object {
+        const val UPGRADE_COMMAND = "upgradeCommand"
+        const val UPGRADE_KEY = "upgradeKey"
+        /** The runtime asked to start the updated APK's; -1 when no upgrade is in flight. */
+        @Volatile var upgradingPid = -1
+        @Volatile var upgradeStartedAt = 0L
+        /** An upgrade started in the last few seconds: reconnecting over ADB would race it. */
+        fun upgrading(): Boolean = upgradingPid > 0 && android.os.SystemClock.elapsedRealtime() - upgradeStartedAt < 15_000L
+    }
 }

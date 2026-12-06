@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive.dart';
+import 'linux_store_cache.dart';
 
 /// One installable desktop application from a distribution's AppStream data.
 class StoreApp {
@@ -203,7 +204,7 @@ class StoreCatalog {
       onProgress?.call(const StoreCatalogProgress(false, 1, 1));
       return _memory[key]!;
     }
-    final cache = File('${Directory.systemTemp.path}/linux_store_v2_$key.json');
+    final cache = File('${storeCacheRoot().path}/linux_store_v2_$key.json');
     if (!refresh && await cache.exists()) {
       final age = DateTime.now().difference(await cache.lastModified());
       if (age < _maxAge) {
@@ -284,7 +285,7 @@ class StoreCatalog {
 
   /// Where the icons of [source] are unpacked.
   static Directory iconDirectory(StoreSource source) =>
-      Directory('${Directory.systemTemp.path}/linux_store_icons/${source.key}');
+      Directory('${storeCacheRoot().path}/linux_store_icons/${source.key}');
 
   /// Icon sizes the distributions publish; many applications only have 64 or 48.
   static const _iconSizes = ['128x128', '64x64', '48x48'];

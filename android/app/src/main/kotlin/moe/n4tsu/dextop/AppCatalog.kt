@@ -64,8 +64,10 @@ internal class AppCatalog(private val context: Context) {
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
         // Older releases need an explicit freeform launch hint; newer releases
         // select their window presentation through the system desktop stack.
-        if (DesktopEnvironmentRegistry.current().startupMode ==
-            DesktopStartupMode.COMPAT_WINDOWING
+        // Samsung DeX does not manage Dextop's display, so it needs the hint too (#21).
+        val environment = DesktopEnvironmentRegistry.current()
+        if (environment.startupMode == DesktopStartupMode.COMPAT_WINDOWING ||
+            environment.id == "samsung_dex"
         ) {
             runCatching {
                 ActivityOptions::class.java.getMethod(

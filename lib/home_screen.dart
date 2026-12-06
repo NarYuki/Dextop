@@ -341,6 +341,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool experimentalWindowManagerEnabled = false;
   var loading = true;
   var active = false;
+  var inputDegraded = false;
   var autoConnected = false;
   var autoActive = false;
   var autoMode = '';
@@ -349,6 +350,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   var stopStatusPollActive = false;
   var shizukuInstalled = false;
   var shizukuRunning = false;
+  var embeddedReconnecting = false;
   var shizukuGranted = false;
   var privilegeTransitionDialogVisible = false;
   String privilegeProvider = 'stellar';
@@ -525,12 +527,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       'desktop_workspace_magnification_percent',
       normalized,
     );
+    await _applyMagnificationLive();
   }
 
   Future<void> setMagnifyWindowsWithDisplay(bool value) async {
     mutate(() => magnifyWindowsWithDisplay = value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('desktop_magnify_windows_with_display', value);
+    await _applyMagnificationLive();
+  }
+
+  /// A running desktop takes a new magnification in place: starting it again
+  /// with the same settings resizes its display instead of rebuilding it.
+  Future<void> _applyMagnificationLive() async {
+    if (!active || autoActive) return;
+    try {
+      await bridge.start(
+        profile,
+        resolveHomePortrait(),
+        secure,
+        decorations: effectiveDecorations,
+        workspaceMagnificationPercent: workspaceMagnificationPercent,
+        magnifyWindowsWithDisplay: magnifyWindowsWithDisplay,
+      );
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
   }
 
   bool get effectiveDecorations => manufacturer.toLowerCase() != 'samsung';
@@ -652,10 +674,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         throw FormatException(currentUiText('uiMissingAppVersion'));
       }
       final preferences = await SharedPreferences.getInstance();
-      // Beta builds always follow the beta channel; stable builds opt in.
-      final preReleases =
-          isPreRelease(current) ||
-          (preferences.getBool(_preReleasesKey) ?? false);
+      final preReleases = preferences.getBool(_preReleasesKey) ?? false;
       client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
       // releases/latest never returns pre-releases; the list does.
       final request = await client.getUrl(
@@ -1087,6 +1106,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         active = value['active'] == true;
+        inputDegraded = value['inputDegraded'] == true;
         autoConnected = value['autoConnected'] == true;
         autoActive = value['autoActive'] == true;
         autoMode = value['autoMode'] as String? ?? '';
@@ -1100,6 +1120,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // the settings entry is also disabled below for the whole session.
         shizukuInstalled = value['shizukuInstalled'] == true;
         shizukuRunning = value['shizukuRunning'] == true;
+        embeddedReconnecting = value['embeddedReconnecting'] == true;
         shizukuGranted = value['shizukuGranted'] == true;
         privilegeProvider = '${value['privilegeProvider'] ?? 'stellar'}';
         privilegeProviderName =
@@ -1224,11 +1245,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final value = await bridge.sessionState();
       if (!mounted) return;
       final nextActive = value['active'] == true;
+      final nextInputDegraded = value['inputDegraded'] == true;
       final nextAutoActive = value['autoActive'] == true;
       final nextAutoMode = value['autoMode'] as String? ?? '';
       final nextAutoConnected = value['autoConnected'] == true;
       final nextStopping = value['stopping'] == true;
       if (active == nextActive &&
+          inputDegraded == nextInputDegraded &&
           autoActive == nextAutoActive &&
           autoMode == nextAutoMode &&
           autoConnected == nextAutoConnected &&
@@ -1237,6 +1260,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       setState(() {
         active = nextActive;
+        inputDegraded = nextInputDegraded;
         autoActive = nextAutoActive;
         autoMode = nextAutoMode;
         autoConnected = nextAutoConnected;

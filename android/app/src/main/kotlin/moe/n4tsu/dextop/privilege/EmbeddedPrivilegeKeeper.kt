@@ -76,6 +76,13 @@ internal object EmbeddedPrivilegeKeeper {
         val deadline = SystemClock.elapsedRealtime() + RETRY_WINDOW_MS
         var attempt = 0
         var rejections = 0
+        var timeouts = 0
+        // After an app update the old runtime starts its replacement by itself; let it finish.
+        // A runtime that was running before (its PID is on record) republishes within a second or
+        // two of the app starting, and upgrades itself if the app was updated.
+        val graceUntil = SystemClock.elapsedRealtime() + if (PublisherKeys.runtimePid(context) > 0) 4_000L else 0L
+        while (!DistributionPrivilegeRuntime.available &&
+            (EmbeddedPrivilegeProvider.upgrading() || SystemClock.elapsedRealtime() < graceUntil)) delay(250L)
         while (SystemClock.elapsedRealtime() < deadline) {
             if (DistributionPrivilegeRuntime.available) return connected(context, attempt)
             enableWirelessDebugging(context)
@@ -84,6 +91,12 @@ internal object EmbeddedPrivilegeKeeper {
                 .getOrNull()
             if (start?.started == true || DistributionPrivilegeRuntime.available) return connected(context, attempt)
             // Two refusals in a row: one can be a handshake racing Wireless debugging restarting.
+            // Switched on but advertising nothing: Wireless debugging is stuck, so restart it.
+            timeouts = if (start == null) timeouts + 1 else 0
+            if (timeouts >= 2) {
+                timeouts = 0
+                restartWirelessDebugging(context)
+            }
             rejections = if (start?.detail?.contains(REJECTED_DETAIL, ignoreCase = true) == true) rejections + 1 else 0
             if (rejections >= 2) {
                 OperationLog.w(context, TAG, "keeper: the stored pairing was rejected; pairing again is required", null)
@@ -122,6 +135,15 @@ internal object EmbeddedPrivilegeKeeper {
         if (runCatching { Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1) }.getOrDefault(false)) {
             OperationLog.i(context, TAG, "keeper switched Wireless debugging on for the stored pairing")
         }
+    }
+
+    private suspend fun restartWirelessDebugging(context: Context) {
+        if (!hasSecureSettings(context)) return
+        runCatching {
+            Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0)
+            delay(1_500L)
+            Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
+        }.onSuccess { OperationLog.i(context, TAG, "keeper restarted Wireless debugging (no endpoint advertised)") }
     }
 
     private fun grantSecureSettings(context: Context) {

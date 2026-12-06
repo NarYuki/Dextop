@@ -182,7 +182,6 @@ class _OverlayMenuState extends State<OverlayMenu> {
                               headline: currentLocalizations().resolution,
                               supportingText:
                                   '${width.text} × ${height.text}  ${density.text} dpi',
-                              trailing: const Icon(M3EIcons.chevron_right_rounded),
                               onTap: showResolutionSheet,
                             ),
                           ],

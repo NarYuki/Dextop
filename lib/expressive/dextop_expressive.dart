@@ -164,8 +164,8 @@ class DextopExpressive extends StatelessWidget {
           height: 1.35,
           fontWeight: FontWeight.w600,
         ),
-        bodyLarge: TextStyle(fontSize: 15.5, height: 1.48),
-        bodyMedium: TextStyle(fontSize: 14, height: 1.45),
+        bodyLarge: TextStyle(fontSize: 16, height: 1.4),
+        bodyMedium: TextStyle(fontSize: 14, height: 1.38),
         labelLarge: TextStyle(
           fontSize: 13.5,
           height: 1.38,
@@ -176,7 +176,7 @@ class DextopExpressive extends StatelessWidget {
         elevation: 0,
         color: scheme.surfaceContainerLow,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }
@@ -186,8 +186,8 @@ class DextopExpressive extends StatelessWidget {
     final scheme = base.colorScheme;
     return base.copyWith(
       cardTheme: base.cardTheme.copyWith(
-        radius: 26,
-        contentPadding: const EdgeInsets.all(20),
+        radius: 20,
+        contentPadding: const EdgeInsets.all(16),
         elevatedContainerColor: scheme.surfaceContainerLow,
         filledContainerColor: scheme.surfaceContainerLow,
         outlinedContainerColor: scheme.surface,
@@ -196,17 +196,19 @@ class DextopExpressive extends StatelessWidget {
       ),
       listTheme: base.listTheme.copyWith(
         cardList: const M3EListCardListTheme(
-          outerRadius: 24,
-          innerRadius: 8,
-          gap: 3,
+          outerRadius: 20,
+          innerRadius: 4,
+          gap: 2,
           variant: M3ECardVariant.filled,
         ),
         item: base.listTheme.item.copyWith(
-          selectedRadius: 20,
-          horizontalPadding: 18,
-          verticalPadding: 12,
-          twoLineHeight: 74,
-          iconSize: 22,
+          selectedRadius: 16,
+          horizontalPadding: 16,
+          verticalPadding: 10,
+          minHeight: 56,
+          twoLineHeight: 64,
+          iconSize: 20,
+          gap: 16,
           containerColor: scheme.surfaceContainerLow,
           selectedContainerColor: scheme.secondaryContainer,
           disabledStateOpacity: 0,
@@ -221,12 +223,8 @@ class DextopExpressive extends StatelessWidget {
         scrolledContainerColor: scheme.surfaceContainer,
         expandedIndicatorRadius: 28,
       ),
-      dialogTheme: base.dialogTheme.copyWith(
-        cornerRadius: 28,
-      ),
-      bottomSheetTheme: base.bottomSheetTheme.copyWith(
-        topCornerRadius: 28,
-      ),
+      dialogTheme: base.dialogTheme.copyWith(cornerRadius: 28),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(topCornerRadius: 28),
     );
   }
 
@@ -274,7 +272,8 @@ class EnsureDextopExpressive extends StatelessWidget {
 }
 
 /// Whether the window is tablet-sized (DeX, a tablet, an unfolded phone).
-bool dextopWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 840;
+bool dextopWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 840;
 
 /// Opens [page] as an expressive route.
 Route<T> dextopRoute<T>(Widget page) =>

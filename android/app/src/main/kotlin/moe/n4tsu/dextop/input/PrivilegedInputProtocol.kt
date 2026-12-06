@@ -49,7 +49,7 @@ internal object PrivilegedInputProtocol {
     const val PROFILE_TOUCHPAD = 1
     const val PROFILE_MOUSE = 2
 
-    const val CONFIG_SIZE = 29
+    const val CONFIG_SIZE = 34
     const val CONFIG_VERSION = 0
     const val CONFIG_PROFILE = 1
     const val CONFIG_ROTATION = 2
@@ -79,6 +79,11 @@ internal object PrivilegedInputProtocol {
     const val CONFIG_IME_TOP = 26
     const val CONFIG_IME_RIGHT = 27
     const val CONFIG_IME_BOTTOM = 28
+    const val CONFIG_GESTURE_FINGERS = 29
+    const val CONFIG_MENU_BUTTON_LEFT = 30
+    const val CONFIG_MENU_BUTTON_TOP = 31
+    const val CONFIG_MENU_BUTTON_RIGHT = 32
+    const val CONFIG_MENU_BUTTON_BOTTOM = 33
 
     fun buildConfig(
         profile: Int,
@@ -96,7 +101,9 @@ internal object PrivilegedInputProtocol {
         naturalScroll: Boolean,
         mouseSensitivity: Float,
         generation: Int,
-        imeTouch: Rect?
+        imeTouch: Rect?,
+        gestureFingers: Int = 3,
+        menuButton: Rect? = null,
     ): IntArray = IntArray(CONFIG_SIZE).apply {
         this[CONFIG_VERSION] = VERSION
         this[CONFIG_PROFILE] = profile
@@ -127,5 +134,10 @@ internal object PrivilegedInputProtocol {
         this[CONFIG_IME_TOP] = imeTouch?.top ?: 0
         this[CONFIG_IME_RIGHT] = imeTouch?.right ?: 0
         this[CONFIG_IME_BOTTOM] = imeTouch?.bottom ?: 0
+        this[CONFIG_GESTURE_FINGERS] = gestureFingers.coerceIn(3, 4)
+        this[CONFIG_MENU_BUTTON_LEFT] = menuButton?.left ?: 0
+        this[CONFIG_MENU_BUTTON_TOP] = menuButton?.top ?: 0
+        this[CONFIG_MENU_BUTTON_RIGHT] = menuButton?.right ?: 0
+        this[CONFIG_MENU_BUTTON_BOTTOM] = menuButton?.bottom ?: 0
     }
 }

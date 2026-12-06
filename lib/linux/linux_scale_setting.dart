@@ -77,7 +77,6 @@ class LinuxScaleSetting extends StatelessWidget {
         headline: t('uiDisplayScale'),
         supportingText: value == 0 ? t('uiUseGlobalSetting') : '$value%',
         leading: const Icon(M3EIcons.zoom_in_rounded),
-        trailing: const Icon(M3EIcons.chevron_right_rounded),
         onTap: enabled ? () => _edit(context) : null,
       ),
     ],

@@ -1025,5 +1025,15 @@
   },
   "nativeShortcutStartDisplayLong": "启动或停止 Dextop 虚拟显示器",
   "nativeShortcutStartDisplay": "启动 Dextop",
-  "androidDisplayTileLabel": "Dextop 显示器"
+  "androidDisplayTileLabel": "Dextop 显示器",
+  "nativeVirtualPointerStoppedReconnecting": "虚拟指针已停止，正在重新连接…",
+  "nativeVirtualPointerRecovered": "虚拟指针已重新连接",
+  "uiRunningVirtualPointerStopped": "运行中 · 虚拟指针已停止（正在重新连接）",
+  "uiGestureFingerCount": "手势手指数",
+  "uiGestureThreeFingers": "三指",
+  "uiGestureFourFingers": "四指",
+  "uiPenDirectInput": "手写笔直接输入",
+  "uiPenDirectInputHint": "S Pen 等手写笔在所有模式下都直接操作触碰的位置，手指仍作为触控板",
+  "uiFloatingMenuButton": "菜单按钮",
+  "uiFloatingMenuButtonHint": "用手指触摸屏幕时，会显示几秒钟可打开菜单的按钮。可拖到任意位置；在边缘附近松开会吸附到边缘"
 }

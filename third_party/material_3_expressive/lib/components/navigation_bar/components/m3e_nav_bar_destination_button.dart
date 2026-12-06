@@ -315,7 +315,24 @@ class M3ENavBarDestinationButton extends StatelessWidget {
               child: _pillFill(selected ? overlay : null),
             ),
           ),
-        if (reduced) Positioned.fill(child: _pillFill(overlay)),
+        // Press/hover on an unselected tab: only a soft state layer that fades
+        // in, so the selection pill animates once when the tap lands.
+        if (_pill && !selected)
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: reduced ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOut,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme
+                      .stateLayerColor(M3ETheme.of(context).colorScheme)
+                      .withValues(alpha: theme.pressedOpacity),
+                  borderRadius: BorderRadius.circular(indicatorRadius),
+                ),
+              ),
+            ),
+          ),
         icon,
       ],
     );

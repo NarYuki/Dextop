@@ -26,6 +26,17 @@ class _DextopAppState extends State<DextopApp> {
     loadThemeMode();
     loadSetupState();
     loadLaunchContext();
+    windowModeSubscription = NativeDisplayEvents.stream
+        .where((call) => call.method == 'windowModeChanged')
+        .listen((_) => loadLaunchContext());
+  }
+
+  StreamSubscription<MethodCall>? windowModeSubscription;
+
+  @override
+  void dispose() {
+    windowModeSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> loadLaunchContext() async {
@@ -33,7 +44,10 @@ class _DextopAppState extends State<DextopApp> {
     if (mounted) {
       setState(() {
         desktopWindow = context['desktopWindow'] == true;
-        externalDisplay = context['externalDisplay'] == true;
+        // No status bar overlaps the window on another display or in a
+        // freeform window, so its top inset is only an empty gap.
+        externalDisplay = context['externalDisplay'] == true ||
+            context['windowed'] == true;
         DextopExpressive.applyLaunchContext(context);
         // M3E bars read the raw inset, not MediaQuery.
         M3ESafeArea.ignoreTop = externalDisplay;
