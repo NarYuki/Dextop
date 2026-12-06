@@ -48,6 +48,30 @@ object DistributionPrivilegeRuntime {
     }
 
     /**
+     * [target] (a binder a privileged call returned) called through the runtime, so with the
+     * shell's identity; null without a runtime. A runtime older than this app rejects it.
+     */
+    fun wrap(target: IBinder): IBinder? {
+        if (!enabled) return null
+        val remote = runtime?.takeIf { it.isBinderAlive } ?: return null
+        return object : Binder() {
+            override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+                val request = Parcel.obtain()
+                return try {
+                    request.writeInterfaceToken(EmbeddedPrivilegeProtocol.descriptor)
+                    request.writeStrongBinder(target)
+                    request.writeInt(code)
+                    request.writeInt(flags)
+                    request.appendFrom(data, 0, data.dataSize())
+                    remote.transact(EmbeddedPrivilegeProtocol.transactBinder, request, reply, flags)
+                } finally {
+                    request.recycle()
+                }
+            }
+        }
+    }
+
+    /**
      * Returns a Binder proxy for Dextop's bundled privileged input service.
      * Unlike a framework service, this endpoint is owned by the embedded shell
      * process and therefore must not be routed through Shizuku's UserService API.
