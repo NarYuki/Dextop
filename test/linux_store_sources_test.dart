@@ -154,7 +154,8 @@ void main() {
         }
         expect(packageQueryStarted, isTrue);
         expect(store.apps.single.name, 'Editor');
-        expect(store.loading, isTrue);
+        // The catalog is shown while installed and upgradable states are still queried.
+        expect(store.loading, isFalse);
         slowPackages.complete({});
         await load;
         expect(store.loading, isFalse);

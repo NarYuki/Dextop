@@ -4,12 +4,25 @@ import 'dart:isolate';
 
 import 'linux_store_catalog.dart';
 
+/// Where the Store keeps catalogs and icons between runs.
+///
+/// On Android, Dart's temporary directory is the app's code_cache, which Android empties on
+/// every app update, so the Store downloaded everything again after each one. The app's
+/// ordinary cache directory next to it is kept.
+Directory storeCacheRoot() {
+  final temp = Directory.systemTemp;
+  if (Platform.isAndroid && temp.path.endsWith('/code_cache')) {
+    return Directory('${temp.parent.path}/cache');
+  }
+  return temp;
+}
+
 /// A complete source snapshot, shared across Store instances and app restarts.
 class StoreSnapshotCache {
   StoreSnapshotCache({Directory? directory, DateTime Function()? now})
     : directory =
           directory ??
-          Directory('${Directory.systemTemp.path}/store_snapshots_v2'),
+          Directory('${storeCacheRoot().path}/store_snapshots_v2'),
       now = now ?? DateTime.now;
 
   final Directory directory;
