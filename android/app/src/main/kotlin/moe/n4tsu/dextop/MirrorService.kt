@@ -1099,6 +1099,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private var surfaceView: SurfaceView? = null
     /** Dextop's own window manager; null while the platform desktop owns the display. */
     private var plasmaShell: moe.n4tsu.dextop.plasma.DesktopShell? = null
+    private var systemFreeform: moe.n4tsu.dextop.plasma.SystemFreeformEnforcer? = null
     private var serviceDestroyed = false
     private var cursorView: CursorView? = null
     private var carCompanionCursorView: CursorView? = null
@@ -3152,8 +3153,10 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                 launchHome()
                 OperationLog.i(this, "PlasmaShell", "switched to system window manager reason=$reason")
             }
+            startSystemFreeform()
             return true
         }
+        stopSystemFreeform()
         val existingIsV2 = existing is moe.n4tsu.dextop.plasma.CompositedWindowShell
         val existingIsAuto = existing is moe.n4tsu.dextop.plasma.DextopAutoShell
         val existingIsBook = existing is moe.n4tsu.dextop.plasma.BookShell
@@ -3223,8 +3226,63 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         return if (plasmaSelected) {
             applyWindowManagerSelection(reason)
         } else {
-            launchHome()
+            launchHome().also {
+                startSystemFreeform()
+                if (it) scheduleWindowingModeSnapshot(reason)
+            }
         }
+    }
+
+    /**
+     * Records which windowing mode the system gave the Dextop display and the tasks on it once
+     * HOME is up. Whether apps open in windows there differs between variants of one model (#21).
+     */
+    private fun scheduleWindowingModeSnapshot(reason: String) {
+        val displayId = targetDisplayId
+        if (displayId < 0) return
+        postMainDelayed(1_500L) {
+            if (!active || targetDisplayId != displayId) return@postMainDelayed
+            windowDiagnosticExecutor.execute {
+                val displayMode = runCatching {
+                    Class.forName("android.view.IWindowManager")
+                        .getMethod("getWindowingMode", Int::class.javaPrimitiveType)
+                        .invoke(systemService("window", "android.view.IWindowManager"), displayId)
+                }.getOrElse { "unavailable(${(it.cause ?: it).javaClass.simpleName})" }
+                val tasks = runCatching {
+                    moe.n4tsu.dextop.plasma.TaskBridge({ name, type -> privilegedAccess.service(name, type) }, logTag)
+                        .tasks(displayId)
+                        .joinToString(prefix = "[", postfix = "]") {
+                            "${it.packageName}:type=${it.activityType}:mode=${it.windowingMode}"
+                        }
+                }.getOrElse { "unavailable(${(it.cause ?: it).javaClass.simpleName})" }
+                OperationLog.i(
+                    this,
+                    "WindowingMode",
+                    "reason=$reason display=$displayId salesCode=${deviceSalesCode() ?: "unknown"} " +
+                        "displayMode=$displayMode tasks=$tasks"
+                )
+            }
+        }
+    }
+
+    /**
+     * Samsung DeX does not manage Dextop's display, so with the system window manager
+     * its launcher opens every app fullscreen there (#21). Moves them into windows.
+     */
+    private fun startSystemFreeform() {
+        if (desktopEnvironment.id != "samsung_dex" || targetDisplayId < 0) return
+        val current = systemFreeform
+        if (current != null && current.displayId == targetDisplayId) return
+        current?.stop()
+        systemFreeform = moe.n4tsu.dextop.plasma.SystemFreeformEnforcer(
+            moe.n4tsu.dextop.plasma.TaskBridge({ name, type -> privilegedAccess.service(name, type) }, logTag),
+            targetDisplayId, targetWidth, targetHeight,
+        ) { OperationLog.i(this, "SystemFreeform", it) }.also { it.start() }
+    }
+
+    private fun stopSystemFreeform() {
+        systemFreeform?.stop()
+        systemFreeform = null
     }
 
     private fun stopPlasmaShell(restoreWindows: Boolean) {
@@ -13834,6 +13892,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             .onFailure { Log.e(logTag, "physical input restoration failed", it) }
         restoreDextopSwipeIme()
 
+        stopSystemFreeform()
         stopPlasmaShell(restoreWindows = false)
 
         // Tear down the host first.  In particular, remove the SurfaceView's

@@ -143,6 +143,7 @@ class _DeviceReportPageState extends State<DeviceReportPage> {
       ..writeln('| Model | `${_value('model')}` |')
       ..writeln('| Device codename | `${_value('device')}` |')
       ..writeln('| Product | `${_value('product')}` |')
+      ..writeln('| Sales code (CSC) | `${_value('salesCode')}` |')
       ..writeln(
         '| Android | Android ${_value('android')} (API ${_value('sdk')}) |',
       )

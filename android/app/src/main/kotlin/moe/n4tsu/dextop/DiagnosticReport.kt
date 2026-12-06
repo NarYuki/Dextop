@@ -15,6 +15,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Samsung's region and carrier variant (CSC), for example XAA or KOO. The same model behaves
+ * differently between variants (#21), and no android.os.Build field tells them apart.
+ */
+internal fun deviceSalesCode(): String? = runCatching {
+    val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+    listOf("ro.csc.sales_code", "ro.boot.sales_code", "ril.sales_code").firstNotNullOfOrNull { key ->
+        (get.invoke(null, key) as? String)?.trim()?.takeIf(String::isNotEmpty)
+    }
+}.getOrNull()
+
 internal class DiagnosticReport(private val context: Context) {
     private fun line(name: String, value: Any?) = "$name: ${value ?: "unknown"}\n"
 
@@ -53,7 +64,8 @@ internal class DiagnosticReport(private val context: Context) {
             "hardware" to Build.HARDWARE, "bootloader" to Build.BOOTLOADER,
             "fingerprint" to Build.FINGERPRINT, "buildId" to Build.ID,
             "displayBuild" to Build.DISPLAY, "type" to Build.TYPE, "tags" to Build.TAGS,
-            "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(), "radio" to Build.getRadioVersion()
+            "supportedAbis" to Build.SUPPORTED_ABIS.joinToString(), "radio" to Build.getRadioVersion(),
+            "salesCode" to deviceSalesCode()
         ).forEach { sb.append(line(it.first, it.second)) }
         sb.append("\n[ANDROID]\n")
         sb.append(line("release", Build.VERSION.RELEASE))

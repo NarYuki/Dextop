@@ -619,6 +619,7 @@ open class MainActivity : FlutterActivity() {
                     "model" to Build.MODEL,
                     "device" to Build.DEVICE,
                     "product" to Build.PRODUCT,
+                    "salesCode" to deviceSalesCode(),
                     "android" to Build.VERSION.RELEASE,
                     "sdk" to Build.VERSION.SDK_INT,
                     "incremental" to Build.VERSION.INCREMENTAL,
