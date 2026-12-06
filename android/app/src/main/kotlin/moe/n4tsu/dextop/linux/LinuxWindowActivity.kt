@@ -870,12 +870,29 @@ internal open class LinuxWindowActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        // Back leaves the window open, like any other application in the background.
+        // Only reached while no X window is shown yet: leave it open in the background.
         moveTaskToBack(true)
     }
 
+    /**
+     * Back and forward belong to the Linux application, as on a Linux desktop: a browser
+     * goes back a page instead of the window disappearing. A dialog takes Back as Escape.
+     */
+    private fun forwardNavigation(event: KeyEvent): Boolean {
+        val code = LinuxNavigation.evdev(event, floating) ?: return false
+        if (xid == 0) return event.keyCode != KeyEvent.KEYCODE_BACK
+        // A mouse's side buttons already reached Linux as buttons 8 and 9; Android repeats
+        // them as these keys.
+        if (code == LinuxNavigation.FROM_MOUSE) return true
+        if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return true
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
+        LinuxContainerClient.service()?.runCatching { key(input, code, event.action == KeyEvent.ACTION_DOWN) }
+        return true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        LinuxAndroidPads.dispatch(this, container, event) || forwardKey(event) || super.dispatchKeyEvent(event)
+        LinuxAndroidPads.dispatch(this, container, event) || forwardNavigation(event) || forwardKey(event) ||
+            super.dispatchKeyEvent(event)
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         LinuxAndroidPads.dispatch(this, container, event) || super.dispatchGenericMotionEvent(event)

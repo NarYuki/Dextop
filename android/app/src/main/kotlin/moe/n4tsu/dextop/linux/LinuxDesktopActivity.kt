@@ -145,11 +145,16 @@ class LinuxDesktopActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Back stays Android's; everything else is the desktop's.
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
         if (LinuxAndroidPads.dispatch(this, container, event)) return true
         val linux = LinuxContainerClient.service() ?: return super.dispatchKeyEvent(event)
         val down = event.action == KeyEvent.ACTION_DOWN
+        // Back and Forward go to the desktop's applications; a mouse's side buttons already
+        // reached it as buttons 8 and 9.
+        LinuxNavigation.evdev(event)?.let { code ->
+            if (code != LinuxNavigation.FROM_MOUSE && (event.action == KeyEvent.ACTION_UP || event.repeatCount == 0) &&
+                event.action != KeyEvent.ACTION_MULTIPLE) runCatching { linux.key(container, code, down) }
+            return true
+        }
         val code = LinuxKeymap.evdev(event)
         runCatching {
             when {
