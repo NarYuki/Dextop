@@ -470,6 +470,10 @@ internal class VirtualDisplayPlatform private constructor(
         /** Keep FLAG_PUBLIC without decorations, so accessibility services can add overlays. */
         publicDisplay: Boolean = false,
         name: String = "Dextop Auto",
+        /** Stays usable while the phone is locked, like Android Auto's own display. */
+        alwaysUnlocked: Boolean = false,
+        /** An IVirtualDevice (see [AutoVirtualDevice]) that owns the display, or null. */
+        virtualDevice: Any? = null,
     ): OwnedVirtualDisplay {
         check(surface.isValid) { moe.n4tsu.dextop.localText("uiTheDextopCarCompanionDestinationSurfaceIsUnavailable") }
         val constructor = builderType.constructors.single { candidate ->
@@ -483,7 +487,7 @@ internal class VirtualDisplayPlatform private constructor(
         // Electron-style direct display. Prefer the fully capable public,
         // trusted and decorated configuration, then progressively remove
         // optional capabilities for vendor firmware that rejects a flag.
-        val flagLadder = if (decorations) {
+        val baseLadder = if (decorations) {
             intArrayOf(
                 FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or
                     FLAG_SUPPORTS_TOUCH or FLAG_SHOW_SYSTEM_DECORATIONS or FLAG_TRUSTED,
@@ -502,6 +506,7 @@ internal class VirtualDisplayPlatform private constructor(
                 intArrayOf(2 or 8 or 64 or 1024)
             }
         }
+        val flagLadder = withAlwaysUnlocked(baseLadder.toList(), alwaysUnlocked, ownGroup = virtualDevice == null)
         var lastFailure: Throwable? = null
         flagLadder.forEach { flags ->
             val callback = createCallback()
@@ -513,7 +518,8 @@ internal class VirtualDisplayPlatform private constructor(
                     bindings.entries.firstOrNull { parameter.isAssignableFrom(it.key) }?.value
                         ?: defaultArgument(parameter)
                 }.toTypedArray()
-                val displayId = (createOperation.invoke(service, *arguments) as? Number)?.toInt() ?: -1
+                val displayId = virtualDevice?.let { createOnDevice(it, descriptor, callback) }
+                    ?: (createOperation.invoke(service, *arguments) as? Number)?.toInt() ?: -1
                 if (displayId >= 0) {
                     try {
                         // This deliberately happens before openOwned returns.
@@ -559,6 +565,10 @@ internal class VirtualDisplayPlatform private constructor(
         requestedRefreshRate: Float? = null,
         /** False creates a private display; see DesktopEnvironment.privateApplicationDisplays. */
         publicDisplay: Boolean = true,
+        /** Stays usable while the phone is locked (Dextop Auto's application windows). */
+        alwaysUnlocked: Boolean = false,
+        /** An IVirtualDevice (see [AutoVirtualDevice]) that owns the display, or null. */
+        virtualDevice: Any? = null,
     ): OwnedVirtualDisplay {
         check(surface.isValid) { moe.n4tsu.dextop.localText("uiTheWindowSurfaceIsUnavailable") }
         val constructor = builderType.constructors.single { candidate ->
@@ -580,11 +590,11 @@ internal class VirtualDisplayPlatform private constructor(
         // No FLAG_OWN_FOCUS: with a focus of its own every application display kept its window
         // focused, the input method never followed the active window, and Gboard did not serve
         // apps (HyperOS). Plasma makes the active window's display the top-focused one instead.
-        val flagLadder = listOf(
+        val flagLadder = withAlwaysUnlocked(listOf(
             visibility or FLAG_OWN_CONTENT_ONLY or FLAG_SUPPORTS_TOUCH or FLAG_TRUSTED,
             visibility or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED,
             visibility or FLAG_OWN_CONTENT_ONLY,
-        )
+        ), alwaysUnlocked, ownGroup = virtualDevice == null)
         var lastFailure: Throwable? = null
         flagLadder.forEach { flags ->
             val callback = createCallback()
@@ -596,8 +606,10 @@ internal class VirtualDisplayPlatform private constructor(
                     bindings.entries.firstOrNull { parameter.isAssignableFrom(it.key) }?.value
                         ?: defaultArgument(parameter)
                 }.toTypedArray()
-                val displayId = (createOperation.invoke(service, *arguments) as? Number)?.toInt() ?: -1
+                val displayId = virtualDevice?.let { createOnDevice(it, descriptor, callback) }
+                    ?: (createOperation.invoke(service, *arguments) as? Number)?.toInt() ?: -1
                 if (displayId >= 0) {
+                    android.util.Log.i("DextopDisplay", "application display $name id=$displayId flags=0x${flags.toString(16)}")
                     return OwnedVirtualDisplay(
                         displayId,
                         ManagedVirtualDisplay(
@@ -712,6 +724,34 @@ internal class VirtualDisplayPlatform private constructor(
         private const val FLAG_SUPPORTS_TOUCH = 1 shl 6
         private const val FLAG_SHOW_SYSTEM_DECORATIONS = 1 shl 9
         private const val FLAG_TRUSTED = 1 shl 10
+        /**
+         * VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED (Android 13): the keyguard does not hide this
+         * display's activities. Needs ADD_ALWAYS_UNLOCKED_DISPLAY, which the shell holds.
+         */
+        private const val FLAG_ALWAYS_UNLOCKED = 1 shl 12
+        /**
+         * VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP: Android ignores ALWAYS_UNLOCKED on a display
+         * in the default group, and its own group also keeps it awake while the phone sleeps.
+         */
+        private const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11
+
+        /**
+         * [ladder] with always-unlocked variants tried first, each falling back to the plain one.
+         * A virtual device's display must not ask for a group of its own ([ownGroup] false): it
+         * belongs to the device's group, which is what keeps it awake and unlocked.
+         */
+        private fun withAlwaysUnlocked(ladder: List<Int>, enabled: Boolean, ownGroup: Boolean): List<Int> =
+            if (!enabled || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) ladder
+            else ladder.filter { it and FLAG_TRUSTED != 0 }
+                .map { it or FLAG_ALWAYS_UNLOCKED or if (ownGroup) FLAG_OWN_DISPLAY_GROUP else 0 } + ladder
+
+        /** IVirtualDevice.createVirtualDisplay(config, callback): the display's id. */
+        private fun createOnDevice(device: Any, descriptor: Any, callback: Any): Int {
+            val method = device.javaClass.methods.first {
+                it.name == "createVirtualDisplay" && it.parameterTypes.size == 2
+            }
+            return (method.invoke(device, descriptor, callback) as? Number)?.toInt() ?: -1
+        }
         /** The display keeps its own focused window (needs FLAG_TRUSTED). */
 
         fun inspect(): VirtualDisplayPlatform {

@@ -881,9 +881,8 @@ class CardexRelayService : Service() {
         const val KEY_SHOW_DRAG_BUTTON = "show_drag_button"
 
         /** Dextop Auto setting: whether Driving shows its drag-mode button beside the map. */
-        fun showDragButton(context: android.content.Context): Boolean =
-            context.getSharedPreferences("dextop_auto_ui", android.content.Context.MODE_PRIVATE)
-                .getBoolean("show_drag_button", true)
+        @Suppress("UNUSED_PARAMETER")
+        fun showDragButton(context: android.content.Context): Boolean = false
 
         /** Sends the current settings to the connected Driving app at once instead of on its next heartbeat. */
         fun pushClientSettings() {
