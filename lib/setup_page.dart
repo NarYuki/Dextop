@@ -491,7 +491,7 @@ class _DextopSetupPageState extends State<DextopSetupPage>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(20),
               child: const Image(
                 image: AssetImage('assets/dextop_icon.png'),
                 width: 112,
@@ -689,8 +689,8 @@ class _DextopSetupPageState extends State<DextopSetupPage>
       const SizedBox(height: 16),
       M3ECard(
         variant: M3ECardVariant.filled,
-        borderRadius: BorderRadius.circular(24),
-        padding: const EdgeInsets.all(18),
+        borderRadius: BorderRadius.circular(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -767,8 +767,8 @@ class _DextopSetupPageState extends State<DextopSetupPage>
           const SizedBox(height: 14),
           M3ECard(
             variant: M3ECardVariant.filled,
-            borderRadius: BorderRadius.circular(26),
-            padding: const EdgeInsets.all(20),
+            borderRadius: BorderRadius.circular(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -979,8 +979,8 @@ class _DextopSetupPageState extends State<DextopSetupPage>
       const SizedBox(height: 12),
       M3ECard(
         variant: M3ECardVariant.filled,
-        borderRadius: BorderRadius.circular(24),
-        padding: const EdgeInsets.all(18),
+        borderRadius: BorderRadius.circular(20),
+        padding: const EdgeInsets.all(16),
         child: Text(l.accessibilityDisclosureBody),
       ),
       const SizedBox(height: 16),
@@ -1038,7 +1038,7 @@ class _DextopSetupPageState extends State<DextopSetupPage>
         width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(20),
         ),
         clipBehavior: Clip.antiAlias,
         child: Image.asset(
@@ -1062,7 +1062,7 @@ class _DextopSetupPageState extends State<DextopSetupPage>
       const SizedBox(height: 18),
       M3ECard(
         variant: M3ECardVariant.filled,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

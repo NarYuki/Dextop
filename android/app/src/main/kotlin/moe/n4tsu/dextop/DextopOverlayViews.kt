@@ -255,8 +255,30 @@ internal class KeyboardGlyphDrawable(
 
 internal class TouchRoutingFrame(context: Context) : FrameLayout(context) {
     var routeTouchesToSurface = false
+    /** The floating menu button: a stream that starts on it belongs to it, not the desktop. */
+    var floatingButton: View? = null
+    private var floatingStream = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val button = floatingButton
+            floatingStream = button != null && button.visibility == View.VISIBLE && button.alpha > 0.05f &&
+                event.x >= button.x && event.x < button.x + button.width &&
+                event.y >= button.y && event.y < button.y + button.height
+        }
+        if (floatingStream) {
+            val button = floatingButton
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                floatingStream = false
+            }
+            if (button != null) {
+                val local = MotionEvent.obtain(event)
+                local.offsetLocation(-button.x, -button.y)
+                button.dispatchTouchEvent(local)
+                local.recycle()
+            }
+            return true
+        }
         if (routeTouchesToSurface) {
             val surface = getChildAt(0)
             if (surface != null) {
@@ -388,3 +410,125 @@ internal class CursorView(context: Context) : View(context) {
     }
 }
 
+
+
+/**
+ * A round menu button for the phone screen, shown when a finger touches it (#22): an
+ * alternative to the multi-finger gesture. It snaps to the nearest side edge when released
+ * near it, or stays wherever it is dropped.
+ *
+ * It lives in a window of its own ([area] is the screen it moves in, [position] and [moveTo]
+ * that window's place): as a child of the desktop's window it was only drawn when the desktop
+ * image changed on HyperOS, so it stayed unseen over an idle desktop.
+ */
+internal class FloatingMenuButton(
+    context: Context,
+    private val onTap: () -> Unit,
+    private val onTouchStarted: () -> Unit,
+    private val onMoved: (fractionX: Float, fractionY: Float) -> Unit,
+    private val area: () -> android.graphics.Point,
+    private val position: () -> android.graphics.Point,
+    private val moveTo: (x: Int, y: Int) -> Unit,
+) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 32, 33, 36) }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(90, 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * density
+    }
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 2.2f * density
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    /** The button's side, also its window's. */
+    val size = (48 * density).toInt()
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var startX = 0
+    private var startY = 0
+    private var dragging = false
+
+    init {
+        contentDescription = "Dextop menu"
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val r = minOf(width, height) / 2f
+        val cx = width / 2f
+        val cy = height / 2f
+        canvas.drawCircle(cx, cy, r - ring.strokeWidth, fill)
+        canvas.drawCircle(cx, cy, r - ring.strokeWidth, ring)
+        val half = r * .38f
+        val gap = r * .28f
+        for (i in -1..1) canvas.drawLine(cx - half, cy + i * gap, cx + half, cy + i * gap, glyph)
+    }
+
+    private fun maxX() = (area().x - size).coerceAtLeast(0)
+    private fun maxY() = (area().y - size).coerceAtLeast(0)
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downRawX = event.rawX
+                downRawY = event.rawY
+                position().let { startX = it.x; startY = it.y }
+                dragging = false
+                animate().cancel()
+                alpha = 1f
+                onTouchStarted()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - downRawX
+                val dy = event.rawY - downRawY
+                if (!dragging && dx * dx + dy * dy > slop * slop) dragging = true
+                if (dragging) {
+                    moveTo((startX + dx).toInt().coerceIn(0, maxX()), (startY + dy).toInt().coerceIn(0, maxY()))
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!dragging) {
+                    performClick()
+                    onTap()
+                } else {
+                    settle()
+                }
+                dragging = false
+            }
+            MotionEvent.ACTION_CANCEL -> if (dragging) {
+                settle()
+                dragging = false
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    /** Snaps to a side edge when released close to it; otherwise stays where it was dropped. */
+    private fun settle() {
+        val maxX = maxX()
+        val maxY = maxY()
+        val snap = (40 * density).toInt()
+        val at = position()
+        val targetX = when {
+            at.x < snap -> 0
+            at.x > maxX - snap -> maxX
+            else -> at.x
+        }
+        moveTo(targetX, at.y)
+        onMoved(if (maxX > 0) targetX / maxX.toFloat() else 1f, if (maxY > 0) at.y / maxY.toFloat() else .5f)
+    }
+
+    /** Places the button from saved fractions of the free area. */
+    fun place(fractionX: Float, fractionY: Float) {
+        moveTo((fractionX.coerceIn(0f, 1f) * maxX()).toInt(), (fractionY.coerceIn(0f, 1f) * maxY()).toInt())
+    }
+}

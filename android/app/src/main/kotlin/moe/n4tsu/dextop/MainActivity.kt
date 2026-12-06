@@ -17,6 +17,9 @@ import android.util.Log
 import android.util.DisplayMetrics
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.graphics.toArgb
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
@@ -160,6 +163,12 @@ open class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyDefaultWindowManager()
+        // Settings show the per-brand default until the user changes it.
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE).let { prefs ->
+            if (!prefs.contains("flutter.floating_menu_button")) {
+                prefs.edit().putBoolean("flutter.floating_menu_button", floatingMenuButtonDefault()).apply()
+            }
+        }
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) moe.n4tsu.dextop.linux.LinuxBootReceiver.startConfigured(this, "app opened")
         // Flutter draws its own focus indicators. Android's legacy theme otherwise
@@ -172,6 +181,14 @@ open class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         applySessionSystemBars()
+    }
+
+    override fun onMultiWindowModeChanged(
+        isInMultiWindowMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        flutterChannel?.invokeMethod("windowModeChanged", null)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -266,6 +283,7 @@ open class MainActivity : FlutterActivity() {
         // asks the user to set the access up again.
         embeddedRestoreInProgress = true
         OperationLog.i(this, "EmbeddedPrivilege", "restoring stored pairing reason=$reason")
+        notifyFlutterPrivilegeStatus()
         moe.n4tsu.dextop.privilege.EmbeddedPrivilegeKeeper.ensure(this, reason) { outcome ->
             embeddedRestoreInProgress = false
             embeddedRestoreNeedsSetup = outcome == moe.n4tsu.dextop.privilege.EmbeddedPrivilegeKeeper.Outcome.REJECTED
@@ -309,6 +327,7 @@ open class MainActivity : FlutterActivity() {
                 "sessionState" -> result.success(mapOf(
                     "autoMode" to CardexRelayService.activeMode(),
                     "active" to MirrorService.isActive(),
+                    "inputDegraded" to MirrorService.isInputDegraded(),
                     "stopping" to MirrorService.isStopping(),
                     "autoConnected" to AndroidAutoMirrorActivity.isAutoConnected(),
                     "autoActive" to (
@@ -319,12 +338,18 @@ open class MainActivity : FlutterActivity() {
                 ))
                 "launchContext" -> {
                     val launchDisplayId = display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+                    val sdk31 = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
                     result.success(mapOf(
                         "displayId" to launchDisplayId,
-                        // Material You: the wallpaper-derived accent the system palette starts from.
-                        "accentColor" to (if (android.os.Build.VERSION.SDK_INT >= 31)
-                            getColor(android.R.color.system_accent1_500) else null),
+                        // Material You: the wallpaper-derived accent and full OS dynamic scheme.
+                        "accentColor" to (if (sdk31) getColor(android.R.color.system_accent1_500) else null),
+                        "dynamicLight" to (if (sdk31) dynamicColorSchemeMap(dark = false) else null),
+                        "dynamicDark" to (if (sdk31) dynamicColorSchemeMap(dark = true) else null),
                         "externalDisplay" to (launchDisplayId != android.view.Display.DEFAULT_DISPLAY),
+                        // A freeform/multi-window window has its own caption bar and
+                        // never sits under the status bar, yet Android still reports
+                        // the status-bar inset to it.
+                        "windowed" to isInMultiWindowMode,
                         "desktopWindow" to (
                             MirrorService.isActive() &&
                                 launchDisplayId != android.view.Display.DEFAULT_DISPLAY
@@ -861,6 +886,7 @@ open class MainActivity : FlutterActivity() {
         val status = mapOf(
             "autoMode" to CardexRelayService.activeMode(),
             "active" to MirrorService.isActive(),
+            "inputDegraded" to MirrorService.isInputDegraded(),
             "stopping" to MirrorService.isStopping(),
             "autoConnected" to AndroidAutoMirrorActivity.isAutoConnected(),
             "autoActive" to (
@@ -877,6 +903,9 @@ open class MainActivity : FlutterActivity() {
             "embeddedPrivilegeIncluded" to DistributionPrivilegeBootstrap.included,
             "embeddedPrivilegeSelected" to useEmbedded,
             "embeddedPrivilegePaired" to embeddedPairingStored,
+            // A stored pairing being restored: not a reason to ask the user to set it up.
+            "embeddedReconnecting" to (useEmbedded && !granted && embeddedPairingStored && !embeddedRestoreNeedsSetup &&
+                (embeddedRestoreInProgress || moe.n4tsu.dextop.privilege.EmbeddedPrivilegeKeeper.reconnecting)),
             "embeddedPairingState" to DistributionPrivilegeBootstrap.pairingState(),
             "privilegeProviderSelectionRequired" to
                 (!useEmbedded && providers.size > 1 && providers.none { it.packageName == savedProvider }),
@@ -1451,70 +1480,10 @@ open class MainActivity : FlutterActivity() {
             return
         }
         if (hasStoredPairing) {
+            // The settings open at once; the stored pairing reconnects in the background
+            // (switching Wireless debugging on, restarting it when it advertises nothing).
             DistributionPrivilegeBootstrap.dismissPairingNotification(applicationContext)
-            val enabledByApp = hasSecureSettingsPermission() && runCatching {
-                val alreadyEnabled = Settings.Global.getInt(
-                    contentResolver,
-                    "adb_wifi_enabled",
-                    0,
-                ) == 1
-                if (!alreadyEnabled) {
-                    Settings.Global.putInt(contentResolver, "adb_wifi_enabled", 1)
-                }
-                Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1
-            }.onFailure {
-                OperationLog.w(
-                    this,
-                    "EmbeddedPrivilege",
-                    "app-side wireless debugging enable failed: ${it.javaClass.simpleName}",
-                )
-            }.getOrDefault(false)
-            if (enabledByApp) {
-                distributionScope.launch {
-                    val connected = runCatching {
-                        withTimeoutOrNull(4_000) {
-                            DistributionPrivilegeBootstrap.canConnect(applicationContext)
-                        }
-                    }.onFailure {
-                        Log.w(logTag, "Embedded Binder connection failed after app-side enable", it)
-                    }.getOrDefault(false) ?: false
-                    runOnUiThread {
-                        if (connected) {
-                            distributionScope.launch {
-                                val started = runCatching {
-                                    DistributionPrivilegeBootstrap.connectAndStart(applicationContext).started
-                                }.getOrDefault(false)
-                                runOnUiThread {
-                                    if (started) {
-                                        DistributionPrivilegeBootstrap.dismissPairingNotification(applicationContext)
-                                        rememberPrivilegeMode("embedded")
-                                        notifyFlutterPrivilegeStatus()
-                                        result.success(null)
-                                    } else {
-                                        DistributionPrivilegeBootstrap.dismissPairingNotification(applicationContext)
-                                        openSystemWirelessDebuggingSettings(result)
-                                    }
-                                }
-                            }
-                        } else {
-                            DistributionPrivilegeBootstrap.dismissPairingNotification(applicationContext)
-                            OperationLog.w(
-                                this@MainActivity,
-                                "EmbeddedPrivilege",
-                                "app-side enable did not produce a Binder; opening system settings",
-                            )
-                            openSystemWirelessDebuggingSettings(result)
-                        }
-                    }
-                }
-                return
-            }
-            OperationLog.w(
-                this,
-                "EmbeddedPrivilege",
-                "app-side wireless debugging enable unavailable; opening system settings",
-            )
-            DistributionPrivilegeBootstrap.dismissPairingNotification(applicationContext)
+            restoreEmbeddedPrivilegeIfPossible("wireless_debugging_button")
         }
         openSystemWirelessDebuggingSettings(result)
     }
@@ -1676,6 +1645,58 @@ open class MainActivity : FlutterActivity() {
             1
         )) { moe.n4tsu.dextop.localText("uiUnableToEnableAndroidAccessibilityServices") }
         Log.i(logTag, "Dextop accessibility service enabled for GitHub distribution")
+    }
+
+    private fun dynamicColorSchemeMap(dark: Boolean): Map<String, Int>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val scheme = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
+        return mapOf(
+            "primary" to scheme.primary.toArgb(),
+            "onPrimary" to scheme.onPrimary.toArgb(),
+            "primaryContainer" to scheme.primaryContainer.toArgb(),
+            "onPrimaryContainer" to scheme.onPrimaryContainer.toArgb(),
+            "primaryFixed" to scheme.primaryFixed.toArgb(),
+            "primaryFixedDim" to scheme.primaryFixedDim.toArgb(),
+            "onPrimaryFixed" to scheme.onPrimaryFixed.toArgb(),
+            "onPrimaryFixedVariant" to scheme.onPrimaryFixedVariant.toArgb(),
+            "secondary" to scheme.secondary.toArgb(),
+            "onSecondary" to scheme.onSecondary.toArgb(),
+            "secondaryContainer" to scheme.secondaryContainer.toArgb(),
+            "onSecondaryContainer" to scheme.onSecondaryContainer.toArgb(),
+            "secondaryFixed" to scheme.secondaryFixed.toArgb(),
+            "secondaryFixedDim" to scheme.secondaryFixedDim.toArgb(),
+            "onSecondaryFixed" to scheme.onSecondaryFixed.toArgb(),
+            "onSecondaryFixedVariant" to scheme.onSecondaryFixedVariant.toArgb(),
+            "tertiary" to scheme.tertiary.toArgb(),
+            "onTertiary" to scheme.onTertiary.toArgb(),
+            "tertiaryContainer" to scheme.tertiaryContainer.toArgb(),
+            "onTertiaryContainer" to scheme.onTertiaryContainer.toArgb(),
+            "tertiaryFixed" to scheme.tertiaryFixed.toArgb(),
+            "tertiaryFixedDim" to scheme.tertiaryFixedDim.toArgb(),
+            "onTertiaryFixed" to scheme.onTertiaryFixed.toArgb(),
+            "onTertiaryFixedVariant" to scheme.onTertiaryFixedVariant.toArgb(),
+            "error" to scheme.error.toArgb(),
+            "onError" to scheme.onError.toArgb(),
+            "errorContainer" to scheme.errorContainer.toArgb(),
+            "onErrorContainer" to scheme.onErrorContainer.toArgb(),
+            "surface" to scheme.surface.toArgb(),
+            "onSurface" to scheme.onSurface.toArgb(),
+            "onSurfaceVariant" to scheme.onSurfaceVariant.toArgb(),
+            "surfaceDim" to scheme.surfaceDim.toArgb(),
+            "surfaceBright" to scheme.surfaceBright.toArgb(),
+            "surfaceContainerLowest" to scheme.surfaceContainerLowest.toArgb(),
+            "surfaceContainerLow" to scheme.surfaceContainerLow.toArgb(),
+            "surfaceContainer" to scheme.surfaceContainer.toArgb(),
+            "surfaceContainerHigh" to scheme.surfaceContainerHigh.toArgb(),
+            "surfaceContainerHighest" to scheme.surfaceContainerHighest.toArgb(),
+            "inverseSurface" to scheme.inverseSurface.toArgb(),
+            "onInverseSurface" to scheme.inverseOnSurface.toArgb(),
+            "inversePrimary" to scheme.inversePrimary.toArgb(),
+            "surfaceTint" to scheme.surfaceTint.toArgb(),
+            "outline" to scheme.outline.toArgb(),
+            "outlineVariant" to scheme.outlineVariant.toArgb(),
+            "scrim" to scheme.scrim.toArgb(),
+        )
     }
 
 }

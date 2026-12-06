@@ -1025,5 +1025,15 @@
   },
   "nativeShortcutStartDisplayLong": "Dextop 가상 디스플레이를 시작하거나 중지합니다",
   "nativeShortcutStartDisplay": "Dextop 시작",
-  "androidDisplayTileLabel": "Dextop 디스플레이"
+  "androidDisplayTileLabel": "Dextop 디스플레이",
+  "nativeVirtualPointerStoppedReconnecting": "가상 포인터가 중지되었습니다. 다시 연결하는 중…",
+  "nativeVirtualPointerRecovered": "가상 포인터가 다시 연결되었습니다",
+  "uiRunningVirtualPointerStopped": "실행 중 · 가상 포인터 중지됨(다시 연결하는 중)",
+  "uiGestureFingerCount": "제스처 손가락 수",
+  "uiGestureThreeFingers": "세 손가락",
+  "uiGestureFourFingers": "네 손가락",
+  "uiPenDirectInput": "펜 직접 입력",
+  "uiPenDirectInputHint": "S펜 등 스타일러스는 모든 모드에서 닿은 위치를 바로 조작하며, 손가락은 터치패드로 유지됩니다",
+  "uiFloatingMenuButton": "메뉴 버튼",
+  "uiFloatingMenuButtonHint": "손가락으로 화면을 터치하면 메뉴를 여는 버튼이 몇 초 동안 표시됩니다. 원하는 곳으로 드래그할 수 있고, 가장자리 근처에서 놓으면 가장자리에 붙습니다"
 }

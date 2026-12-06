@@ -68,7 +68,6 @@ class _SamsungExperimentalSettingsTileState
           headline: currentLocalizations().samsungSettingsTitle,
           supportingText: currentLocalizations().samsungSettingsSummary,
           supportingMaxLines: null,
-          trailing: const Icon(M3EIcons.chevron_right_rounded),
           onTap:
               widget.onOpenSettings ??
               () => Navigator.of(context).push(
@@ -406,7 +405,7 @@ class _SamsungDesktopSettingsPageState extends State<SamsungDesktopSettingsPage>
         : error != null
         ? Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(16),
               child: Text(error!),
             ),
           )
@@ -423,7 +422,7 @@ class _SamsungDesktopSettingsPageState extends State<SamsungDesktopSettingsPage>
               const SizedBox(height: 12),
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   currentLocalizations().samsungSettingsIntro,

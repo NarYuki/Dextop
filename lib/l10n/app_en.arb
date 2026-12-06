@@ -1025,5 +1025,15 @@
   },
   "nativeShortcutStartDisplayLong": "Start or stop the Dextop virtual display",
   "nativeShortcutStartDisplay": "Start Dextop",
-  "androidDisplayTileLabel": "Dextop Display"
+  "androidDisplayTileLabel": "Dextop Display",
+  "nativeVirtualPointerStoppedReconnecting": "Virtual pointer stopped. Reconnecting…",
+  "nativeVirtualPointerRecovered": "Virtual pointer reconnected",
+  "uiRunningVirtualPointerStopped": "Running · Virtual pointer stopped (reconnecting)",
+  "uiGestureFingerCount": "Gesture finger count",
+  "uiGestureThreeFingers": "Three fingers",
+  "uiGestureFourFingers": "Four fingers",
+  "uiPenDirectInput": "Direct pen input",
+  "uiPenDirectInputHint": "An S Pen or other stylus works where it touches in every mode, while fingers stay a touchpad",
+  "uiFloatingMenuButton": "Menu button",
+  "uiFloatingMenuButtonHint": "Touching the screen with a finger shows a button that opens the menu for a few seconds. Drag it anywhere; release it near a side to stick it to the edge"
 }

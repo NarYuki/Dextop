@@ -1049,5 +1049,15 @@
   },
   "nativeShortcutStartDisplayLong": "Dextop の仮想ディスプレイを起動または停止します",
   "nativeShortcutStartDisplay": "Dextop を起動",
-  "androidDisplayTileLabel": "Dextopディスプレイ"
+  "androidDisplayTileLabel": "Dextopディスプレイ",
+  "nativeVirtualPointerStoppedReconnecting": "仮想マウスが停止しました。再接続しています…",
+  "nativeVirtualPointerRecovered": "仮想マウスが再接続されました",
+  "uiRunningVirtualPointerStopped": "実行中・仮想マウス停止中（再接続しています）",
+  "uiGestureFingerCount": "ジェスチャーの指の本数",
+  "uiGestureThreeFingers": "3本指",
+  "uiGestureFourFingers": "4本指",
+  "uiPenDirectInput": "ペンで直接入力",
+  "uiPenDirectInputHint": "S Penなどのスタイラスは、どのモードでも触れた位置をそのまま操作します。指はタッチパッドのままです",
+  "uiFloatingMenuButton": "メニューボタン",
+  "uiFloatingMenuButtonHint": "画面を指でタッチすると、メニューを開くボタンが数秒間表示されます。ドラッグで好きな位置に置け、端の近くで離すと端に付きます"
 }

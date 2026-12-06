@@ -51,6 +51,9 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
   var threeFingerGesture = 'menu';
   var twoFingerGesture = 'right_click';
   var longPressGesture = 'drag';
+  var gestureFingerCount = 3;
+  var penDirectInput = true;
+  var floatingMenuButton = false;
   var experimentalMultiTouch = true;
   var performanceHud = false;
   Timer? metricsTimer;
@@ -201,9 +204,16 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
       coverDisplayEnabled = resolvedCoverDisplay;
       threeFingerGesture =
           preferences.getString('gesture_three_finger') ?? 'menu';
+      // Rotation is no longer offered as a gesture.
+      if (threeFingerGesture == 'rotate') threeFingerGesture = 'menu';
       twoFingerGesture =
           preferences.getString('gesture_two_finger') ?? 'right_click';
       longPressGesture = preferences.getString('gesture_long_press') ?? 'drag';
+      gestureFingerCount =
+          (preferences.getInt('gesture_finger_count') ?? 3).clamp(3, 4);
+      penDirectInput = preferences.getBool('pen_direct_input') ?? true;
+      floatingMenuButton =
+          preferences.getBool('floating_menu_button') ?? false;
       experimentalMultiTouch = true;
       performanceHud = preferences.getBool('performance_hud') ?? false;
       loading = false;
@@ -748,6 +758,25 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
     setState(() => threeFingerGesture = value);
   }
 
+  Future<void> updateGestureFingerCount(String value) async {
+    final count = int.parse(value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('gesture_finger_count', count);
+    setState(() => gestureFingerCount = count);
+  }
+
+  Future<void> updateFloatingMenuButton(bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('floating_menu_button', value);
+    setState(() => floatingMenuButton = value);
+  }
+
+  Future<void> updatePenDirectInput(bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('pen_direct_input', value);
+    setState(() => penDirectInput = value);
+  }
+
   Future<void> reviewThreeFingerGesture() async {
     final l = AppLocalizations.of(context);
     await Navigator.of(context).push<void>(
@@ -864,7 +893,6 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
                     supportingText: currentLocalizations()
                         .uiLaunchTheAppAndConfigureYourWorkspace,
                     supportingMaxLines: null,
-                    trailing: const Icon(M3EIcons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
                       dextopRoute<void>(
                         DextopFeaturesPage(
@@ -898,7 +926,7 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
               const SizedBox(height: 12),
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 padding: const EdgeInsets.all(10),
                 child: Column(
                   children: [
@@ -1142,8 +1170,6 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
                       options: {
                         'menu': currentLocalizations().uiOperationOverlay,
                         'home': currentLocalizations().home,
-                        'rotate': currentLocalizations()
-                            .uiVerticalHorizontalSwitching,
                         'stop': currentLocalizations().uiStopDextop,
                       },
                       onChanged: updateThreeFingerGesture,
@@ -1172,6 +1198,28 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
                     onChanged: (value) =>
                         updateSecondaryGesture('gesture_long_press', value),
                   ),
+                  _gestureTile(
+                    icon: M3EIcons.sign_language_rounded,
+                    title: currentLocalizations().uiGestureFingerCount,
+                    value: '$gestureFingerCount',
+                    options: {
+                      '3': currentLocalizations().uiGestureThreeFingers,
+                      '4': currentLocalizations().uiGestureFourFingers,
+                    },
+                    onChanged: updateGestureFingerCount,
+                  ),
+                  DextopToggle(
+                    value: floatingMenuButton,
+                    onChanged: updateFloatingMenuButton,
+                    title: currentLocalizations().uiFloatingMenuButton,
+                    subtitle: currentLocalizations().uiFloatingMenuButtonHint,
+                  ),
+                  DextopToggle(
+                    value: penDirectInput,
+                    onChanged: updatePenDirectInput,
+                    title: currentLocalizations().uiPenDirectInput,
+                    subtitle: currentLocalizations().uiPenDirectInputHint,
+                  ),
                 ],
               ),
             ],
@@ -1180,7 +1228,7 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
               DextopSection(currentLocalizations().uiPerformance),
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1234,7 +1282,7 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
               DextopSection(currentLocalizations().uiCompatibilityDiagnosis),
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

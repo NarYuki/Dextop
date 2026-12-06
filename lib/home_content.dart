@@ -14,7 +14,7 @@ extension _HomeContent on _HomeScreenState {
             mainAxisSize: MainAxisSize.min,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(20),
                 child: const Image(
                   image: AssetImage('assets/dextop_icon.png'),
                   width: 112,
@@ -164,6 +164,10 @@ extension _HomeContent on _HomeScreenState {
     // handoff that flag can briefly change while the overlay remains alive.
     final autoOnly = autoActive && !active;
     final autoPlus = autoActive && active;
+    // The privileged server can die mid-session (e.g. adbd restarting when
+    // USB debugging is toggled). The session still runs, but on the software
+    // cursor, so say so instead of looking healthy.
+    final pointerDegraded = active && inputDegraded && !stopping && !loading;
 
     final statusTitle = stopping
         ? currentLocalizations().uiDextopStopping
@@ -179,6 +183,8 @@ extension _HomeContent on _HomeScreenState {
             'Auto',
             autoMode.isEmpty ? 'Auto' : 'Auto/$autoMode',
           )
+        : pointerDegraded
+        ? currentLocalizations().uiRunningVirtualPointerStopped
         : active
         ? currentLocalizations().running
         : needsAndroidRepair
@@ -191,17 +197,21 @@ extension _HomeContent on _HomeScreenState {
         ? currentLocalizations().uiDextopIsReady
         : currentLocalizations().uiPreparationIsRequired;
 
-    final cardColor = active || autoActive
+    final cardColor = pointerDegraded
+        ? colors.errorContainer.withValues(alpha: 0.4)
+        : active || autoActive
         ? colors.primaryContainer.withValues(alpha: 0.45)
         : needsAndroidRepair
-        ? colors.tertiaryContainer.withValues(alpha: 0.55)
+        // A warning, like the stopped virtual pointer: the tertiary role is an
+        // accent (sky blue in many dynamic schemes), not a warning colour.
+        ? colors.errorContainer.withValues(alpha: 0.4)
         : !ready && !loading && !hasExistingSession && !showRepairResult
         ? colors.errorContainer.withValues(alpha: 0.4)
         : colors.surfaceContainerLow;
 
     final statusIcon = stopping || loading
         ? M3EIcons.hourglass_top_rounded
-        : needsAndroidRepair
+        : needsAndroidRepair || pointerDegraded
         ? M3EIcons.warning_amber_rounded
         : showRepairResult
         ? M3EIcons.check_circle_rounded
@@ -213,8 +223,10 @@ extension _HomeContent on _HomeScreenState {
 
     final statusIconColor = stopping || loading
         ? colors.onSurfaceVariant
+        : pointerDegraded
+        ? colors.error
         : needsAndroidRepair
-        ? colors.tertiary
+        ? colors.error
         : showRepairResult
         ? colors.primary
         : hasExistingSession
@@ -226,8 +238,8 @@ extension _HomeContent on _HomeScreenState {
     return M3ECard(
       variant: M3ECardVariant.filled,
       color: cardColor,
-      borderRadius: BorderRadius.circular(26),
-      padding: const EdgeInsets.all(20),
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -340,7 +352,7 @@ extension _HomeContent on _HomeScreenState {
     final colors = Theme.of(context).colorScheme;
     return M3ECard(
       variant: M3ECardVariant.elevated,
-      borderRadius: BorderRadius.circular(26),
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +462,6 @@ extension _HomeContent on _HomeScreenState {
               leading: const Icon(M3EIcons.apps_rounded),
               headline: currentLocalizations().uiAppLauncher,
               supportingText: currentLocalizations().uiOpenAppOnDesktop,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: openApps,
             ),
             M3EListItem(
@@ -548,7 +559,12 @@ extension _HomeContent on _HomeScreenState {
 
   String get privilegeConnectionLabel {
     final embedded = privilegeProvider == 'embedded';
-    return embedded
+    return embedded && embeddedReconnecting
+        ? currentLocalizations().uiCheckingShizukuConnection.replaceAll(
+            'Shizuku',
+            privilegeProviderName,
+          )
+        : embedded
         ? AppLocalizations.of(context).setupEmbeddedPairAndStart
         : !shizukuInstalled
         ? currentLocalizations().uiInstallShizuku.replaceAll(
@@ -580,8 +596,8 @@ extension _HomeContent on _HomeScreenState {
             color: colors.error,
           ),
           headline: privilegeConnectionLabel,
-          trailing: const Icon(M3EIcons.chevron_right_rounded),
-          onTap: connect,
+          // While a stored pairing reconnects, tapping would only open the setup again.
+          onTap: embedded && embeddedReconnecting ? null : connect,
         ),
       ],
     );

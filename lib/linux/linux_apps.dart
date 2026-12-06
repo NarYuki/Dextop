@@ -731,7 +731,7 @@ class _AppCellState extends State<_AppCell>
       await M3EBottomSheet.show<void>(
         context,
         builder: (sheet) => Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

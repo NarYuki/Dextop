@@ -146,7 +146,11 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     }
 
     companion object {
+        private const val FLOATING_MENU_PREFS = "dextop_floating_menu"
+        private const val FLOATING_MENU_HIDE_MS = 4_000L
         private const val PREFS = "freedextop_input"
+        /** Backoff for re-binding the native pointer after the privileged server dies (about 3 minutes in total). */
+        private val PRIVILEGED_INPUT_RECOVERY_DELAYS_MS = longArrayOf(1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000, 30_000, 30_000)
         private const val KEY_DIRECT_TOUCH = "direct_touch"
         private const val KEY_ROUTE_MOUSE = "route_physical_mouse"
         private const val KEY_ROUTE_KEYBOARD = "route_physical_keyboard"
@@ -217,6 +221,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         private var pendingLaptopDemo = false
         private var pendingLaptopPreviewThemeId: String? = null
         private var active = false
+        /** Why the native pointer is unavailable for the running session; null while it is healthy. */
+        @Volatile
+        private var inputDegradedReason: String? = null
 
         fun launch(
             context: Context,
@@ -342,6 +349,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         }
 
         fun isActive(): Boolean = active
+
+        /** True while a session runs on the software cursor because the privileged pointer was lost. */
+        fun isInputDegraded(): Boolean = active && inputDegradedReason != null
 
         /** True only when the active accessibility session is owned by Car Companion. */
         fun isAutoOnlySessionActive(): Boolean = active && instance?.autoOnlySession == true
@@ -1095,6 +1105,30 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     }
     private var windowManager: WindowManager? = null
     private var root: TouchRoutingFrame? = null
+    private var floatingMenuButton: FloatingMenuButton? = null
+    /** The button's own window is on screen. */
+    private var floatingMenuShown = false
+    /**
+     * The button's window, in the same coordinates as the desktop's window. It is not a child
+     * of that window: there HyperOS drew it only when the desktop image changed.
+     */
+    private val floatingMenuParams by lazy {
+        WindowManager.LayoutParams(
+            dp(48), dp(48),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            fitInsetsTypes = 0
+            title = "Dextop Menu Button"
+        }
+    }
+    private val hideFloatingMenuButton = Runnable { setFloatingMenuButtonShown(false) }
     private var rootWindowParams: WindowManager.LayoutParams? = null
     private var surfaceView: SurfaceView? = null
     /** Dextop's own window manager; null while the platform desktop owns the display. */
@@ -1224,6 +1258,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private var privilegedInputStarting = false
     private var privilegedPointerFallbackInProgress = false
     private var privilegedPointerFallbackActive = false
+    private val privilegedInputRecoveryHandler = Handler(Looper.getMainLooper())
+    private var privilegedInputRecoveryAttempt = 0
+    private var privilegedInputRecoveryScheduled = false
     private var privilegedInputConfigGeneration = 0
     private var lastPrivilegedInputSemanticConfig: IntArray? = null
     @Volatile
@@ -1421,6 +1458,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                     "uinput_created" -> {
                         privilegedInputClient.acknowledgeEngineStarted()
                         privilegedInputStarting = false
+                        onPrivilegedInputRecovered()
                         val generation = virtualMouseGeneration
                         val profile = virtualPointerRegisteredProfile
                         if (profile.isNotBlank()) {
@@ -1484,6 +1522,11 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                         touchscreenReaderReady = false
                         touchscreenReaderCandidateCount = 0
                         fallbackToSoftwarePointer("$category:$message")
+                        // The privileged server dies with adbd (USB debugging
+                        // toggled, wireless debugging reconnected). It is
+                        // usually restarted moments later, so keep trying to
+                        // bring the native pointer back for this session.
+                        onPrivilegedInputLost("$category:$message")
                     }
 
                     "uinput_destroyed" -> {
@@ -1500,6 +1543,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                                         !message.contains("keyboard", ignoreCase = true))
                         if (pointerOutputFailed) {
                             fallbackToSoftwarePointer("$category:$message")
+                            onPrivilegedInputLost("$category:$message")
                         }
                         OperationLog.w(
                             this@MirrorService,
@@ -2821,9 +2865,11 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         serviceDestroyed = true
+        clearPrivilegedInputRecovery()
         stopPlasmaShell(restoreWindows = false)
         runCatching { autoOwnedDisplay?.attachment?.release() }
         autoOwnedDisplay = null
+        AutoVirtualDevice.close()
         if (instance === this) instance = null
         endCastSession("service_destroyed")
         if (coverDisplayController.state().backButtonsActive) {
@@ -2898,6 +2944,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         virtualPointerRuntimeProfile = null
         privilegedPointerFallbackInProgress = false
         privilegedPointerFallbackActive = false
+        clearPrivilegedInputRecovery()
         laptopModeActive = false
         laptopBaseConfig = null
         laptopFullHostHeightPx = 0
@@ -3374,6 +3421,35 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         )
         surface.post { surface.requestFocus() }
         controls.bringToFront()
+        val menuButton = FloatingMenuButton(
+            this,
+            onTap = {
+                setFloatingMenuButtonShown(false)
+                cancelDesktopTouchStream()
+                toggleMenu()
+            },
+            onTouchStarted = {
+                frame.removeCallbacks(hideFloatingMenuButton)
+                cancelDesktopTouchStream()
+            },
+            onMoved = { fx, fy ->
+                getSharedPreferences(FLOATING_MENU_PREFS, MODE_PRIVATE).edit()
+                    .putFloat("x", fx).putFloat("y", fy).apply()
+                refreshPrivilegedInputConfig("floating_menu_moved")
+                frame.removeCallbacks(hideFloatingMenuButton)
+                frame.postDelayed(hideFloatingMenuButton, FLOATING_MENU_HIDE_MS)
+            },
+            area = { Point(frame.width, frame.height) },
+            position = { Point(floatingMenuParams.x, floatingMenuParams.y) },
+            moveTo = { x, y ->
+                floatingMenuParams.x = x
+                floatingMenuParams.y = y
+                if (floatingMenuShown) {
+                    floatingMenuButton?.let { runCatching { windowManager?.updateViewLayout(it, floatingMenuParams) } }
+                }
+            },
+        )
+        floatingMenuButton = menuButton
         val params = WindowManager.LayoutParams(
             -1,
             -1,
@@ -4456,7 +4532,11 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             naturalScroll = virtualMouseNaturalScroll(),
             mouseSensitivity = 1f,
             generation = 0,
-            imeTouch = imeTouchBoundsOnHost()
+            imeTouch = imeTouchBoundsOnHost(),
+            gestureFingers = gestureFingers(),
+            menuButton = if (floatingMenuShown) floatingMenuParams.let {
+                Rect(it.x, it.y, it.x + it.width, it.y + it.height)
+            } else null
         )
         val previous = lastPrivilegedInputSemanticConfig
         val changed = previous == null ||
@@ -4666,6 +4746,91 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         } finally {
             privilegedPointerFallbackInProgress = false
         }
+    }
+
+    /**
+     * Marks the session's native pointer as lost, tells the user once, and
+     * starts retrying. Without this the session silently stayed on the
+     * software cursor until it was restarted, while the home screen kept
+     * reporting that Dextop was ready.
+     */
+    private fun onPrivilegedInputLost(reason: String) {
+        if (!active || directTouch && !laptopModeActive && !coverTrackpadActive) return
+        val firstLoss = inputDegradedReason == null
+        inputDegradedReason = reason
+        if (firstLoss) {
+            privilegedInputRecoveryAttempt = 0
+            Toast.makeText(
+                this,
+                NativeStrings.text("nativeVirtualPointerStoppedReconnecting"),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        schedulePrivilegedInputRecovery()
+    }
+
+    private fun schedulePrivilegedInputRecovery() {
+        if (privilegedInputRecoveryScheduled) return
+        if (privilegedInputRecoveryAttempt >= PRIVILEGED_INPUT_RECOVERY_DELAYS_MS.size) {
+            OperationLog.w(
+                this,
+                "InputRouting",
+                "native pointer recovery gave up after $privilegedInputRecoveryAttempt attempts reason=$inputDegradedReason"
+            )
+            return
+        }
+        val delay = PRIVILEGED_INPUT_RECOVERY_DELAYS_MS[privilegedInputRecoveryAttempt]
+        privilegedInputRecoveryAttempt += 1
+        privilegedInputRecoveryScheduled = true
+        privilegedInputRecoveryHandler.postDelayed({
+            privilegedInputRecoveryScheduled = false
+            attemptPrivilegedInputRecovery()
+        }, delay)
+    }
+
+    private fun attemptPrivilegedInputRecovery() {
+        if (!active || inputDegradedReason == null) return
+        if (virtualMouseProcessAlive() && virtualMouseReady) {
+            onPrivilegedInputRecovered()
+            return
+        }
+        if (!privilegedAccess.isAvailable()) {
+            schedulePrivilegedInputRecovery()
+            return
+        }
+        val message = "native pointer recovery attempt=$privilegedInputRecoveryAttempt reason=$inputDegradedReason"
+        OperationLog.i(this, "InputRouting", message)
+        Log.i(logTag, message)
+        // Lift the session-scoped software fallback so startVirtualMouse()
+        // binds the user's selected profile again.
+        privilegedPointerFallbackActive = false
+        virtualPointerRuntimeProfile = null
+        startVirtualMouse()
+        // uinput_created clears the state; otherwise try again later.
+        schedulePrivilegedInputRecovery()
+    }
+
+    private fun onPrivilegedInputRecovered() {
+        privilegedInputRecoveryHandler.removeCallbacksAndMessages(null)
+        privilegedInputRecoveryScheduled = false
+        privilegedInputRecoveryAttempt = 0
+        if (inputDegradedReason == null) return
+        inputDegradedReason = null
+        OperationLog.i(this, "InputRouting", "native pointer recovered")
+        if (active) {
+            Toast.makeText(
+                this,
+                NativeStrings.text("nativeVirtualPointerRecovered"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun clearPrivilegedInputRecovery() {
+        privilegedInputRecoveryHandler.removeCallbacksAndMessages(null)
+        privilegedInputRecoveryScheduled = false
+        privilegedInputRecoveryAttempt = 0
+        inputDegradedReason = null
     }
 
     private fun scheduleVirtualMouseReadyCheck(generation: Long, profile: String, attempt: Int) {
@@ -9557,6 +9722,8 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     /** In "extend": the parts of the desktop the phone and the external screen show. */
     private var phoneRegion: Rect? = null
     private var externalRegion: Rect? = null
+    /** In "extend": the desktop's density, that of the main screen (see [arrangeExtended]). */
+    private var extendedDensity: Int? = null
     private var externalCursor: CursorView? = null
 
     /** The part of the desktop (in its own pixels) that [view] shows. */
@@ -9733,12 +9900,22 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
      * desktop is the box around both (any corner outside them shows nothing).
      */
     private fun arrangeExtended(output: ExternalOutput, metrics: android.util.DisplayMetrics) {
-        val phone = extendedScreenSize(Point(output.phoneConfig.width, output.phoneConfig.height), 1)
+        // The desktop has one density: the main screen's, so that screen shows it pixel for
+        // pixel. With the phone's density on a lower-density external main screen, its part
+        // was drawn enlarged and shrunk to fit, and Linux apps (which do not scale their
+        // widgets with the density as Android apps do) came out tiny there.
+        val phoneDensity = output.phoneConfig.density
         // At 100 % the external screen looks as it does when it shows the desktop alone.
-        val externalDensity = externalDensityFor(metrics).toFloat()
+        val externalDensity = externalDensityFor(metrics)
+        val desktopDensity = if (externalDisplayPreference("external_display_main", "2") == "1") phoneDensity
+            else externalDensity
+        extendedDensity = desktopDensity
+        val phone = extendedScreenSize(Point(
+            (output.phoneConfig.width * desktopDensity / phoneDensity.toFloat()).roundToInt(),
+            (output.phoneConfig.height * desktopDensity / phoneDensity.toFloat()).roundToInt()), 1)
         val external = extendedScreenSize(Point(
-            (metrics.widthPixels * output.phoneConfig.density / externalDensity).roundToInt(),
-            (metrics.heightPixels * output.phoneConfig.density / externalDensity).roundToInt()), 2)
+            (metrics.widthPixels * desktopDensity / externalDensity.toFloat()).roundToInt(),
+            (metrics.heightPixels * desktopDensity / externalDensity.toFloat()).roundToInt()), 2)
         val side = externalDisplayPreference("external_display_position", "right")
         val vertical = side == "top" || side == "bottom"
         // At least a quarter of the shorter shared edge stays in contact, so the pointer can cross.
@@ -9766,7 +9943,8 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         val phone = phoneRegion ?: return Config(targetWidth, targetHeight, density, secureDisplay, showSystemDecorations)
         val external = externalRegion ?: phone
         val box = Rect(phone).apply { union(external) }
-        return Config(box.right and -2, box.bottom and -2, externalOutput?.phoneConfig?.density ?: density,
+        return Config(box.right and -2, box.bottom and -2,
+            extendedDensity ?: externalOutput?.phoneConfig?.density ?: density,
             secureDisplay, showSystemDecorations)
     }
 
@@ -9908,6 +10086,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         if (output.mode == "extend") {
             phoneRegion = null
             externalRegion = null
+            extendedDensity = null
             releaseMirror()
             runCatching { resizeActiveDisplay(output.phoneConfig, "extended desktop ended") }
                 .onFailure { OperationLog.e(this, "ExternalOutput", "extended desktop shrink failed", it) }
@@ -10382,6 +10561,13 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         allowVirtualPointer: Boolean = false,
         hapticView: View? = null
     ): Boolean {
+        if (handlePenDirectInput(event, sourceView)) return true
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && sourceView === surfaceView &&
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER &&
+            event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+        ) {
+            showFloatingMenuButtonForTouch()
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             imeDirectTouchHeld = !forceCursorMode && !directTouch &&
                     sourceView === surfaceView &&
@@ -10461,7 +10647,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             // gesture. End the two-contact stream before intercepting the
             // third finger so InputReader never retains a ghost contact.
             if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN &&
-                event.pointerCount >= 3
+                event.pointerCount >= gestureFingers()
             ) {
                 threeFinger = true
                 moved = true
@@ -10516,7 +10702,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                     directTouchHeld = false
                 }
                 longPressRunnable?.let(inputGestureHandler::removeCallbacks)
-                if (event.pointerCount >= 3) {
+                if (event.pointerCount >= gestureFingers()) {
                     threeFinger = true
                     if (scrolling) injectTouch(MotionEvent.ACTION_UP, scrollX, scrollY)
                     scrolling = false
@@ -10597,7 +10783,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                 } else if (scrolling && !useVirtualMouse) injectTouch(MotionEvent.ACTION_UP, scrollX, scrollY)
                 if (completedDirectTouch) {
                     Unit
-                } else if (threeFinger || maxPointers >= 3) {
+                } else if (threeFinger || maxPointers >= gestureFingers()) {
                     // A real touchpad profile has already bypassed the legacy
                     // edge recognizer above. Always retain Dextop's configured
                     // three-finger action as the emergency menu/exit path.
@@ -10716,11 +10902,82 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         }
     }
 
+    /**
+     * A finger on the phone screen shows the floating menu button for a few seconds (#22).
+     * Keyboards, mice and the S Pen never show it.
+     */
+    private fun showFloatingMenuButtonForTouch() {
+        if (!getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                .getBoolean("flutter.floating_menu_button", floatingMenuButtonDefault())
+        ) return
+        if (menu?.visibility == View.VISIBLE) return
+        setFloatingMenuButtonShown(true)
+    }
+
+    private fun setFloatingMenuButtonShown(shown: Boolean) {
+        val button = floatingMenuButton ?: return
+        val frame = root ?: return
+        frame.removeCallbacks(hideFloatingMenuButton)
+        if (shown) {
+            if (!floatingMenuShown) {
+                val saved = getSharedPreferences(FLOATING_MENU_PREFS, MODE_PRIVATE)
+                button.place(saved.getFloat("x", 1f), saved.getFloat("y", .5f))
+                val added = runCatching { windowManager?.addView(button, floatingMenuParams) }
+                    .onFailure { Log.w(logTag, "floating menu button window failed", it) }
+                if (added.isFailure) return
+                floatingMenuShown = true
+                refreshPrivilegedInputConfig("floating_menu_shown")
+            }
+            frame.postDelayed(hideFloatingMenuButton, FLOATING_MENU_HIDE_MS)
+        } else if (floatingMenuShown) {
+            floatingMenuShown = false
+            // Not removeViewImmediate: a tap on the button hides it from its own touch dispatch.
+            runCatching { windowManager?.removeView(button) }
+            refreshPrivilegedInputConfig("floating_menu_hidden")
+        }
+    }
+
+    /** Whether a stylus stream on the fullscreen surface is being injected as direct input. */
+    private var penDirectHeld = false
+
+    /**
+     * An S Pen (or any stylus) draws and taps where it touches in every input mode, while
+     * fingers keep working as the touchpad (#33). The stylus is not a multitouch node, so
+     * the raw EventHub bridge never sees it and this is its only path.
+     */
+    private fun handlePenDirectInput(event: MotionEvent, sourceView: View): Boolean {
+        if (sourceView !== surfaceView) return false
+        val stylus = event.pointerCount == 1 && when (event.getToolType(0)) {
+            MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER -> true
+            else -> false
+        }
+        if (!penDirectHeld) {
+            if (!stylus || event.actionMasked != MotionEvent.ACTION_DOWN || !penDirectInputEnabled()) return false
+            penDirectHeld = true
+        }
+        injectDirectTouch(event, preserveTool = true)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            penDirectHeld = false
+        }
+        return true
+    }
+
+    private fun penDirectInputEnabled(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.pen_direct_input", true)
+
+    /**
+     * Contacts that start Dextop's gesture: 3, or 4 on skins whose system owns the
+     * three-finger swipe (screenshots on OxygenOS, MIUI, ColorOS and others, #22).
+     */
+    private fun gestureFingers(): Int =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getLong("flutter.gesture_finger_count", 3L).toInt().coerceIn(3, 4)
+
     private fun performConfiguredGesture() {
         when (getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
             .getString("flutter.gesture_three_finger", "menu")) {
             "home" -> launchHome()
-            "rotate" -> changeOrientation()
             "stop" -> stop()
             else -> toggleMenu()
         }
@@ -10738,7 +10995,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                 edgeGestureLeadY = 0f
             }
 
-            MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 3) {
+            MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= gestureFingers()) {
                 var minimumX = Float.MAX_VALUE
                 var minimumY = Float.MAX_VALUE
                 for (index in 0 until event.pointerCount) {
@@ -10773,7 +11030,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             MotionEvent.ACTION_MOVE -> if (threeFingerEdgeSwipe) {
                 // Keep consuming the intercepted stream, but never complete a
                 // three-finger gesture after one of the fingers has lifted.
-                if (event.pointerCount < 3) return true
+                if (event.pointerCount < gestureFingers()) return true
                 maybeTriggerEdgeMenu(event)
                 return true
             }
@@ -11491,6 +11748,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         menuScrim?.animate()?.cancel()
         if (panel.visibility != View.VISIBLE) {
             cancelDesktopTouchStream()
+            setFloatingMenuButtonShown(false)
             frame.routeTouchesToSurface = false
             menuScrim?.apply {
                 isClickable = true
@@ -11857,7 +12115,15 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         }.onFailure { Log.e(logTag, "input injection failed", it) }
     }
 
-    private fun injectDirectTouch(source: MotionEvent, actionOverride: Int? = null) {
+    /**
+     * Injects [source] at its own position on the Dextop display. [preserveTool] keeps a
+     * stylus a stylus (pressure, tilt, palm rejection in drawing apps) instead of a finger.
+     */
+    private fun injectDirectTouch(
+        source: MotionEvent,
+        actionOverride: Int? = null,
+        preserveTool: Boolean = false,
+    ) {
         if (targetDisplayId < 0) return
         val view = surfaceView ?: return
         if (view.width <= 0 || view.height <= 0) return
@@ -11891,7 +12157,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             val properties = Array(source.pointerCount) { index ->
                 MotionEvent.PointerProperties().apply {
                     source.getPointerProperties(index, this)
-                    toolType = MotionEvent.TOOL_TYPE_FINGER
+                    if (!preserveTool) toolType = MotionEvent.TOOL_TYPE_FINGER
                 }
             }
 
@@ -11933,7 +12199,8 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                 source.yPrecision * scaleY,
                 0,
                 source.edgeFlags,
-                InputDevice.SOURCE_TOUCHSCREEN,
+                if (preserveTool) InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN
+                else InputDevice.SOURCE_TOUCHSCREEN,
                 source.flags
             )
             if (hasMoveHistory) {
@@ -12045,6 +12312,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         maxPointers = 0
         longPressTriggered = false
         threeFingerEdgeSwipe = false
+        penDirectHeld = false
         edgeMenuTriggered = false
         edgeGesturePrimaryPointerId = MotionEvent.INVALID_POINTER_ID
         edgeGestureLeadX = 0f
@@ -12197,6 +12465,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             val platform = VirtualDisplayPlatform.inspect()
             val service = privilegedAccess.service("display", VirtualDisplayPlatform.MANAGER_INTERFACE)
             phoneOwnedDisplay?.attachment?.release()
+            fitDirectSurface()
             val owned = platform.openOwned(
                 this,
                 service,
@@ -12232,6 +12501,18 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             completeStart(Result.failure(error))
             stop()
         }
+    }
+
+    /**
+     * The phone's Surface takes the desktop's size, and the compositor scales it to the screen.
+     * Display magnification renders the desktop below the phone's resolution (900x2000 on a
+     * 1440x3200 phone at 160 %); a Surface left at the screen's size showed it unscaled in the
+     * top left corner. The split phone region has its own Surface and is left alone.
+     */
+    private fun fitDirectSurface() {
+        if (phoneRegion != null || targetWidth <= 0 || targetHeight <= 0) return
+        val holder = surfaceView?.holder ?: return
+        holder.setFixedSize(targetWidth, targetHeight)
     }
 
     /**
@@ -12293,6 +12574,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
                 }
             },
             publicDisplay = dextopAutoSelected,
+            // Android Auto runs with the phone locked; so does what Dextop shows in the car.
+            alwaysUnlocked = true,
+            virtualDevice = AutoVirtualDevice.open(privilegedAccess),
         )
         autoOwnedDisplay = owned
         targetDisplayId = owned.displayId
@@ -13343,6 +13627,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             plasmaShell?.onDisplayResized(targetWidth, targetHeight)
         }
         phoneOwnedDisplay?.takeIf { sizeChanged || densityChanged }?.let { owned ->
+            fitDirectSurface()
             val surface = if (phoneRegion != null) directDisplaySurface()
                 else surfaceView?.holder?.surface?.takeIf { it.isValid }
             // A host Surface still being created (the external screen's window just added, or
@@ -13894,6 +14179,8 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
 
         stopSystemFreeform()
         stopPlasmaShell(restoreWindows = false)
+        // After the shell: its application displays belong to the virtual device too.
+        AutoVirtualDevice.close()
 
         // Tear down the host first.  In particular, remove the SurfaceView's
         // callback before releasing the mirror layer; clearing the overlay
@@ -14091,6 +14378,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         cursorView = null
         menu = null
         menuScrim = null
+        if (floatingMenuShown) floatingMenuButton?.let { runCatching { windowManager?.removeViewImmediate(it) } }
+        floatingMenuShown = false
+        floatingMenuButton = null
         performanceHud = null
         laptopDeck = null
         laptopDeckContent = null
@@ -14100,3 +14390,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 }
+
+/** The floating menu button is on by default except on Galaxy, Pixel and Xperia phones. */
+internal fun floatingMenuButtonDefault(): Boolean =
+    android.os.Build.MANUFACTURER.lowercase() !in setOf("samsung", "google", "sony")

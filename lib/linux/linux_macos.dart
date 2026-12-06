@@ -189,7 +189,6 @@ class _MacosContainerState extends State<_MacosContainer> {
                 supportingText: status?['bundleAvailable'] == true
                     ? t('uiVerifyAndInstallTheRuntimeBundledWithDextop')
                     : t('uiThisVersionDoesNotIncludeAnInstallableRuntime'),
-                trailing: const Icon(M3EIcons.chevron_right_rounded),
                 onTap: busy || status?['bundleAvailable'] != true
                     ? null
                     : () => _run('macosInstall', ''),
@@ -199,7 +198,6 @@ class _MacosContainerState extends State<_MacosContainer> {
               headline: t('uiRegisterAnApplication'),
               supportingText: t('uiRegisteredAppsAppearInTheApplicationList'),
               supportingMaxLines: null,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: busy || !present ? null : _register,
             ),
             for (final app in apps)

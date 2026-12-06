@@ -138,8 +138,12 @@ class _LinuxSetupPageState extends State<LinuxSetupPage> {
   bool flathub = false;
   String t(String key) => linuxText(context, key);
 
+  /// Step ids are not in display order, so compare their places in [flow].
+  /// The progress screen (6) comes after every other step.
+  int _order(int id) => id == 6 ? flow.length : flow.indexOf(id);
+
   void moveTo(int next) => setState(() {
-    movingForward = next > step;
+    movingForward = _order(next) > _order(step);
     step = next;
   });
   bool initialized = false;
@@ -336,6 +340,7 @@ class _LinuxSetupPageState extends State<LinuxSetupPage> {
           failure = error is PlatformException
               ? error.message ?? '$error'
               : '$error';
+          movingForward = false;
           step = 5;
         });
       }
@@ -968,7 +973,7 @@ class _LinuxSetupPageState extends State<LinuxSetupPage> {
           (current?.state == 'installed' && current?.error != null);
       if (done || failed) timer?.cancel();
       return ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         children: [
           const SizedBox(height: 24),
           Center(
@@ -1054,6 +1059,7 @@ class _LinuxSetupPageState extends State<LinuxSetupPage> {
               child: M3EButton.filled(
                 icon: const Icon(M3EIcons.refresh_rounded),
                 onPressed: () => setState(() {
+                  movingForward = false;
                   step = 5;
                   failure = null;
                 }),

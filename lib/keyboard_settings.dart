@@ -195,7 +195,6 @@ class _KeyboardSettingsPageState extends State<KeyboardSettingsPage> {
               headline: l.keyboardThemesTitle,
               supportingText: l.keyboardThemesDescription,
               supportingMaxLines: null,
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               enabled: !widget.isRunning,
               onTap: widget.isRunning
                   ? null

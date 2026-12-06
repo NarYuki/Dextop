@@ -673,7 +673,7 @@ class _LinuxResourcesPanelState extends State<LinuxResourcesPanel> {
           decoration: InputDecoration(
             prefixIcon: const Icon(M3EIcons.search_rounded),
             hintText: t('uiSearchByNameCommandOrPID'),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
             isDense: true,
           ),
         ),
@@ -699,7 +699,7 @@ class _LinuxResourcesPanelState extends State<LinuxResourcesPanel> {
                   const Divider(height: 1),
                   if (processes.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(16),
                       child: Text(
                         query.isEmpty
                             ? t('uiNoProcessesRunning')

@@ -3115,4 +3115,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get androidDisplayTileLabel => 'Dextop 显示器';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting => '虚拟指针已停止，正在重新连接…';
+
+  @override
+  String get nativeVirtualPointerRecovered => '虚拟指针已重新连接';
+
+  @override
+  String get uiRunningVirtualPointerStopped => '运行中 · 虚拟指针已停止（正在重新连接）';
+
+  @override
+  String get uiGestureFingerCount => '手势手指数';
+
+  @override
+  String get uiGestureThreeFingers => '三指';
+
+  @override
+  String get uiGestureFourFingers => '四指';
+
+  @override
+  String get uiPenDirectInput => '手写笔直接输入';
+
+  @override
+  String get uiPenDirectInputHint => 'S Pen 等手写笔在所有模式下都直接操作触碰的位置，手指仍作为触控板';
+
+  @override
+  String get uiFloatingMenuButton => '菜单按钮';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      '用手指触摸屏幕时，会显示几秒钟可打开菜单的按钮。可拖到任意位置；在边缘附近松开会吸附到边缘';
 }

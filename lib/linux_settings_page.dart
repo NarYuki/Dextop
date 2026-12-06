@@ -478,7 +478,6 @@ class _LinuxSettingsPageState extends State<LinuxSettingsPage> {
                 : (settings!['dnsServers'] as List).join('\n'),
             supportingMaxLines: null,
             leading: const Icon(M3EIcons.dns_rounded),
-            trailing: const Icon(M3EIcons.chevron_right_rounded),
             onTap: saving ? null : _editDns,
           ),
         ],
@@ -879,7 +878,6 @@ class _LinuxSettingsPageState extends State<LinuxSettingsPage> {
           headline: title,
           supportingText: summary,
           leading: Icon(icon),
-          trailing: const Icon(M3EIcons.chevron_right_rounded),
           onTap: () => setState(() => _page = id),
         );
 

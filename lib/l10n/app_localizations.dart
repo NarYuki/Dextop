@@ -6136,6 +6136,66 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'Dextopディスプレイ'**
   String get androidDisplayTileLabel;
+
+  /// No description provided for @nativeVirtualPointerStoppedReconnecting.
+  ///
+  /// In ja, this message translates to:
+  /// **'仮想マウスが停止しました。再接続しています…'**
+  String get nativeVirtualPointerStoppedReconnecting;
+
+  /// No description provided for @nativeVirtualPointerRecovered.
+  ///
+  /// In ja, this message translates to:
+  /// **'仮想マウスが再接続されました'**
+  String get nativeVirtualPointerRecovered;
+
+  /// No description provided for @uiRunningVirtualPointerStopped.
+  ///
+  /// In ja, this message translates to:
+  /// **'実行中・仮想マウス停止中（再接続しています）'**
+  String get uiRunningVirtualPointerStopped;
+
+  /// No description provided for @uiGestureFingerCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'ジェスチャーの指の本数'**
+  String get uiGestureFingerCount;
+
+  /// No description provided for @uiGestureThreeFingers.
+  ///
+  /// In ja, this message translates to:
+  /// **'3本指'**
+  String get uiGestureThreeFingers;
+
+  /// No description provided for @uiGestureFourFingers.
+  ///
+  /// In ja, this message translates to:
+  /// **'4本指'**
+  String get uiGestureFourFingers;
+
+  /// No description provided for @uiPenDirectInput.
+  ///
+  /// In ja, this message translates to:
+  /// **'ペンで直接入力'**
+  String get uiPenDirectInput;
+
+  /// No description provided for @uiPenDirectInputHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'S Penなどのスタイラスは、どのモードでも触れた位置をそのまま操作します。指はタッチパッドのままです'**
+  String get uiPenDirectInputHint;
+
+  /// No description provided for @uiFloatingMenuButton.
+  ///
+  /// In ja, this message translates to:
+  /// **'メニューボタン'**
+  String get uiFloatingMenuButton;
+
+  /// No description provided for @uiFloatingMenuButtonHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面を指でタッチすると、メニューを開くボタンが数秒間表示されます。ドラッグで好きな位置に置け、端の近くで離すと端に付きます'**
+  String get uiFloatingMenuButtonHint;
 }
 
 class _AppLocalizationsDelegate

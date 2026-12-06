@@ -175,7 +175,9 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(
           tester.getCenter(find.byType(DextopDropdownButton)).dx,
-          greaterThan(tester.getCenter(find.byIcon(M3EIcons.speed_rounded)).dx),
+          greaterThan(
+            tester.getCenter(find.byIcon(M3EIcons.speed_rounded)).dx,
+          ),
         );
       },
     );

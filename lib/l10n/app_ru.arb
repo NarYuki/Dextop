@@ -1025,5 +1025,15 @@
   },
   "nativeShortcutStartDisplayLong": "Запустить или остановить виртуальный дисплей Dextop",
   "nativeShortcutStartDisplay": "Запустить Dextop",
-  "androidDisplayTileLabel": "Экран Dextop"
+  "androidDisplayTileLabel": "Экран Dextop",
+  "nativeVirtualPointerStoppedReconnecting": "Виртуальный указатель остановлен. Переподключение…",
+  "nativeVirtualPointerRecovered": "Виртуальный указатель переподключён",
+  "uiRunningVirtualPointerStopped": "Работает · Виртуальный указатель остановлен (переподключение)",
+  "uiGestureFingerCount": "Число пальцев для жеста",
+  "uiGestureThreeFingers": "Три пальца",
+  "uiGestureFourFingers": "Четыре пальца",
+  "uiPenDirectInput": "Прямой ввод пером",
+  "uiPenDirectInputHint": "S Pen или другой стилус работает там, где касается, в любом режиме; пальцы остаются тачпадом",
+  "uiFloatingMenuButton": "Кнопка меню",
+  "uiFloatingMenuButtonHint": "Касание экрана пальцем на несколько секунд показывает кнопку, открывающую меню. Её можно перетащить куда угодно; отпущенная у края, она прикрепляется к нему"
 }

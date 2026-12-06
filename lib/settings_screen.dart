@@ -16,12 +16,19 @@ extension _SettingsContent on _HomeScreenState {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           sliver: SliverList.list(
             children: [
-              DextopSection(
-                l.theme,
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+              DextopGroup(
+                children: [
+                  M3EListItem(
+                    leading: const DextopIconBadge(M3EIcons.palette_outlined),
+                    headline: l.theme,
+                    trailing: SizedBox(
+                      width: 196,
+                      child: rootMyGalaxyThemeSwitch(l, compact: true),
+                    ),
+                  ),
+                ],
               ),
-              rootMyGalaxyThemeSwitch(l),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               DextopGroup(
                 children: [
                   _categoryTile(
@@ -418,7 +425,7 @@ extension _SettingsContent on _HomeScreenState {
   Widget _desktopSettingsDetail(AppLocalizations l) =>
       switch (desktopSettingsSection) {
         'apps' => ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
             DextopFeaturesPage(
               isRunning: active,
@@ -436,7 +443,7 @@ extension _SettingsContent on _HomeScreenState {
           embedded: true,
         ),
         'interaction' => ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
             DextopFeaturesPage(
               isRunning: active,
@@ -447,7 +454,7 @@ extension _SettingsContent on _HomeScreenState {
           ],
         ),
         'status' => ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
             DextopFeaturesPage(
               isRunning: active,
@@ -503,24 +510,17 @@ extension _SettingsContent on _HomeScreenState {
     final colors = Theme.of(context).colorScheme;
     return M3EListItem(
       enabled: action != null,
-      leading: Icon(icon),
+      leading: DextopIconBadge(icon, enabled: action != null),
       headline: title,
       supportingText: subtitle,
-      supportingMaxLines: null,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (badge != null) ...[
-            DextopStatusPill(
+      supportingMaxLines: 1,
+      trailing: badge == null
+          ? null
+          : DextopStatusPill(
               label: badge,
               containerColor: colors.errorContainer,
               contentColor: colors.onErrorContainer,
             ),
-            const SizedBox(width: 8),
-          ],
-          const Icon(M3EIcons.chevron_right_rounded),
-        ],
-      ),
       onTap: action,
     );
   }
@@ -578,7 +578,6 @@ extension _SettingsContent on _HomeScreenState {
             headline: currentLocalizations().displaySettingsTitle,
             supportingText: currentLocalizations().displaySettingsSummary,
             supportingMaxLines: null,
-            trailing: const Icon(M3EIcons.chevron_right_rounded),
             onTap: () => Navigator.of(context)
                 .push(dextopRoute<void>(DisplaySettingsPage(bridge: bridge))),
           ),
@@ -587,7 +586,6 @@ extension _SettingsContent on _HomeScreenState {
             leading: const Icon(M3EIcons.account_tree_outlined),
             headline: l.mirrorBackend,
             supportingText: _mirrorBackendLabel(l, mirrorBackend),
-            trailing: const Icon(M3EIcons.chevron_right_rounded),
             onTap: active
                 ? null
                 : () => _selectMirrorBackend(context, l, updateRoute),
@@ -596,7 +594,6 @@ extension _SettingsContent on _HomeScreenState {
             leading: const Icon(M3EIcons.space_dashboard_outlined),
             headline: l.windowManager,
             supportingText: _windowManagerLabel(l, windowManager),
-            trailing: const Icon(M3EIcons.chevron_right_rounded),
             onTap: () => _selectWindowManager(context, l, updateRoute),
           ),
           if (windowManager != 'system')
@@ -607,7 +604,6 @@ extension _SettingsContent on _HomeScreenState {
                 context,
                 'uiAppearanceTaskbarAndStartMenu',
               ),
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: () => Navigator.of(context)
                   .push(dextopRoute<void>(BookSettingsPage(bridge: bridge))),
             ),
@@ -617,7 +613,6 @@ extension _SettingsContent on _HomeScreenState {
             supportingText: castMode == 'receiver'
                 ? currentLocalizations().castModeReceiver
                 : currentLocalizations().castModeSimple,
-            trailing: const Icon(M3EIcons.chevron_right_rounded),
             onTap: () => _selectCastMode(context, updateRoute),
           ),
         ],
@@ -937,7 +932,6 @@ extension _SettingsContent on _HomeScreenState {
     headline: title,
     supportingText: subtitle,
     supportingMaxLines: null,
-    trailing: const Icon(M3EIcons.chevron_right_rounded),
     onTap: action,
   );
 
@@ -946,8 +940,8 @@ extension _SettingsContent on _HomeScreenState {
     return M3ECard(
       variant: M3ECardVariant.filled,
       color: colors.errorContainer,
-      borderRadius: BorderRadius.circular(24),
-      padding: const EdgeInsets.all(18),
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           Icon(M3EIcons.error_rounded, color: colors.onErrorContainer),

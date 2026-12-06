@@ -236,8 +236,8 @@ class _DeviceReportPageState extends State<DeviceReportPage> {
             children: [
               M3ECard(
                 variant: M3ECardVariant.filled,
-                borderRadius: BorderRadius.circular(24),
-                padding: const EdgeInsets.all(18),
+                borderRadius: BorderRadius.circular(20),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

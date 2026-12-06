@@ -332,21 +332,27 @@ class M3EListItem extends StatelessWidget {
       iconTop: itemTheme.leadingIconTopFor(tall: tall || largeLeading),
       contentTop: includePadding ? vertical : 0,
     );
-    if (!includePadding) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(minHeight: height),
-        child: row,
-      );
+    final Widget bodyContent = !includePadding
+        ? ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: row,
+          )
+        : ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: itemTheme.horizontalPadding,
+                vertical: vertical,
+              ),
+              child: row,
+            ),
+          );
+    if (enabled) {
+      return bodyContent;
     }
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: height),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: itemTheme.horizontalPadding,
-          vertical: vertical,
-        ),
-        child: row,
-      ),
+    return Opacity(
+      opacity: itemTheme.disabledContentOpacity,
+      child: bodyContent,
     );
   }
 

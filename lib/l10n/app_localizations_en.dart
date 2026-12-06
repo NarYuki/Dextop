@@ -3262,4 +3262,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get androidDisplayTileLabel => 'Dextop Display';
+
+  @override
+  String get nativeVirtualPointerStoppedReconnecting =>
+      'Virtual pointer stopped. Reconnecting…';
+
+  @override
+  String get nativeVirtualPointerRecovered => 'Virtual pointer reconnected';
+
+  @override
+  String get uiRunningVirtualPointerStopped =>
+      'Running · Virtual pointer stopped (reconnecting)';
+
+  @override
+  String get uiGestureFingerCount => 'Gesture finger count';
+
+  @override
+  String get uiGestureThreeFingers => 'Three fingers';
+
+  @override
+  String get uiGestureFourFingers => 'Four fingers';
+
+  @override
+  String get uiPenDirectInput => 'Direct pen input';
+
+  @override
+  String get uiPenDirectInputHint =>
+      'An S Pen or other stylus works where it touches in every mode, while fingers stay a touchpad';
+
+  @override
+  String get uiFloatingMenuButton => 'Menu button';
+
+  @override
+  String get uiFloatingMenuButtonHint =>
+      'Touching the screen with a finger shows a button that opens the menu for a few seconds. Drag it anywhere; release it near a side to stick it to the edge';
 }

@@ -312,7 +312,6 @@ class _LinuxStoreSourcesPanelState extends State<LinuxStoreSourcesPanel> {
                 headline: t('uiSetupFailed'),
                 supportingText: t('uiTapToViewDetails'),
                 leading: const Icon(M3EIcons.error_outline_rounded),
-                trailing: const Icon(M3EIcons.chevron_right_rounded),
                 onTap: () => _details(t('uiStore'), error!),
               ),
             ],
@@ -324,7 +323,6 @@ class _LinuxStoreSourcesPanelState extends State<LinuxStoreSourcesPanel> {
             M3EListItem(
               headline: t('uiAboutSources'),
               leading: const Icon(M3EIcons.info_outline_rounded),
-              trailing: const Icon(M3EIcons.chevron_right_rounded),
               onTap: () => _details(
                 t('uiAboutSources'),
                 t(

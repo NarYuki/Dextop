@@ -452,7 +452,7 @@ class _KeyboardThemesPageState extends State<KeyboardThemesPage> {
                       color: isSelected
                           ? colors.secondaryContainer.withValues(alpha: 0.5)
                           : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(20),
                       padding: const EdgeInsets.all(12),
                       onPressed: () => _select(theme['id'] as String),
                       onLongPress: () => _showDeleteDialog(theme),
@@ -776,7 +776,7 @@ class _KeyboardThemeEditorPageState extends State<KeyboardThemeEditorPage> {
           const SizedBox(height: 24),
           M3ECard(
             variant: M3ECardVariant.filled,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(20),
             padding: const EdgeInsets.all(14),
             child: SizedBox(height: 220, child: widget.preview(theme)),
           ),

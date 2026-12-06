@@ -14,7 +14,7 @@ M3EButtonDecoration dextopButtonColors({
 class DextopSection extends StatelessWidget {
   const DextopSection(
     this.title, {
-    this.padding = const EdgeInsets.fromLTRB(8, 20, 8, 10),
+    this.padding = const EdgeInsets.fromLTRB(16, 20, 16, 8),
     super.key,
   });
 
@@ -24,9 +24,11 @@ class DextopSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.titleSmall?.copyWith(
+    final style = theme.textTheme.labelLarge?.copyWith(
+      fontSize: 14,
       color: theme.colorScheme.primary,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.1,
     );
     return Padding(
       padding: padding,
@@ -164,10 +166,10 @@ class DextopKeyValueRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 14)],
+          if (leading != null) ...[leading!, const SizedBox(width: 16)],
           Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
           const SizedBox(width: 12),
           Flexible(
@@ -199,9 +201,49 @@ VoidCallback? dextopTapOf(Widget row) => switch (row) {
 };
 
 /// Soft radii constants shared by segmented groups and sliver lists.
-const double dextopGroupOuterRadius = 24;
-const double dextopGroupInnerRadius = 8;
-const double dextopGroupGap = 3;
+const double dextopGroupOuterRadius = 20;
+const double dextopGroupInnerRadius = 4;
+const double dextopGroupGap = 2;
+
+/// Tonal roles for [DextopIconBadge], cycled so neighbouring rows differ.
+enum DextopTone { primary, secondary, tertiary, error, neutral }
+
+/// Android-settings style leading icon: a small tonal circle behind the glyph.
+class DextopIconBadge extends StatelessWidget {
+  const DextopIconBadge(
+    this.icon, {
+    super.key,
+    this.tone = DextopTone.primary,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final DextopTone tone;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    var (bg, fg) = switch (tone) {
+      DextopTone.primary => (c.primaryContainer, c.onPrimaryContainer),
+      DextopTone.secondary => (c.secondaryContainer, c.onSecondaryContainer),
+      DextopTone.tertiary => (c.tertiaryContainer, c.onTertiaryContainer),
+      DextopTone.error => (c.errorContainer, c.onErrorContainer),
+      DextopTone.neutral => (c.surfaceContainerHighest, c.onSurfaceVariant),
+    };
+    if (!enabled) {
+      bg = c.onSurface.withValues(alpha: 0.08);
+      fg = c.onSurface.withValues(alpha: 0.38);
+    }
+    return SizedBox.square(
+      dimension: 36,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(icon, size: 20, color: fg),
+      ),
+    );
+  }
+}
 
 /// Rows that belong together, rendered as a soft segmented M3E card list.
 class DextopGroup extends StatelessWidget {
@@ -358,27 +400,37 @@ class DextopSliderTile extends StatelessWidget {
     final colors = theme.colorScheme;
     return M3ECard(
       variant: M3ECardVariant.filled,
-      borderRadius: BorderRadius.circular(24),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      borderRadius: BorderRadius.circular(dextopGroupOuterRadius),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, color: colors.primary, size: 22),
-                const SizedBox(width: 12),
+                Icon(icon, color: colors.onSurfaceVariant, size: 20),
+                const SizedBox(width: 16),
               ],
-              Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
-              DextopStatusPill(
-                label: valueLabel,
-                containerColor: colors.secondaryContainer,
-                contentColor: colors.onSecondaryContainer,
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+              Text(
+                valueLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Text(
               subtitle!,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -386,7 +438,7 @@ class DextopSliderTile extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           if (wavy)
             M3ESlider.wavy(
               value: value.clamp(min, max),
