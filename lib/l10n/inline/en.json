@@ -1373,6 +1373,7 @@
   "ui0IsUnavailableOnThisFramework": "{0} is unavailable on this framework",
   "uiSettingsCommandFailed": "settings command failed",
   "uiWRITESECURESETTINGSGrantFailed": "WRITE_SECURE_SETTINGS grant failed",
+  "uiGrantBlockedByPermissionMonitoring": "This device blocks permission grants over ADB. In Developer options, turn on \"Disable permission monitoring\" (OnePlus, OPPO, realme) or \"USB debugging (Security settings)\" (Xiaomi), restart the privilege service, then try again.",
   "uiDextopIsStillFinishingItsPreviousSession": "Dextop is still finishing its previous session",
   "uiEnableDextopInAndroidAccessibilitySettingsBeforeStarting": "Enable Dextop in Android Accessibility settings before starting",
   "uiDextopAccessibilityIsEnabledButNotConnectedOpenAccessibilitySettingsAndReconnectDextop": "Dextop Accessibility is enabled but not connected. Open Accessibility settings and reconnect Dextop",

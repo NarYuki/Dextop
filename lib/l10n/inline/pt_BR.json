@@ -1373,6 +1373,7 @@
   "ui0IsUnavailableOnThisFramework": "{0} está indisponível nesta versão Android",
   "uiSettingsCommandFailed": "Falha no comando de configurações",
   "uiWRITESECURESETTINGSGrantFailed": "Falha ao conceder WRITE_SECURE_SETTINGS",
+  "uiGrantBlockedByPermissionMonitoring": "Este dispositivo bloqueia a concessão de permissões via ADB. Nas opções do desenvolvedor, ative \"Desativar monitoramento de permissões\" (OnePlus, OPPO, realme) ou \"Depuração USB (Configurações de segurança)\" (Xiaomi), reinicie o serviço privilegiado e tente novamente.",
   "uiDextopIsStillFinishingItsPreviousSession": "O Dextop ainda está encerrando a sessão anterior",
   "uiEnableDextopInAndroidAccessibilitySettingsBeforeStarting": "Ative o Dextop nas configurações de acessibilidade Android antes de iniciar",
   "uiDextopAccessibilityIsEnabledButNotConnectedOpenAccessibilitySettingsAndReconnectDextop": "A acessibilidade Dextop está ativa mas sem conexão. Reconecte nas configurações",

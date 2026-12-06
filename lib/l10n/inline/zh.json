@@ -1373,6 +1373,7 @@
   "ui0IsUnavailableOnThisFramework": "此 Android 框架中 {0} 不可用",
   "uiSettingsCommandFailed": "设置命令失败",
   "uiWRITESECURESETTINGSGrantFailed": "授予 WRITE_SECURE_SETTINGS 权限失败",
+  "uiGrantBlockedByPermissionMonitoring": "此设备阻止通过 ADB 授予权限。请在开发者选项中开启“禁止权限监控”(OnePlus、OPPO、realme)或“USB 调试(安全设置)”(Xiaomi),重新启动特权服务后再试一次。",
   "uiDextopIsStillFinishingItsPreviousSession": "Dextop 仍在结束上次会话",
   "uiEnableDextopInAndroidAccessibilitySettingsBeforeStarting": "启动前请在 Android 无障碍设置中启用 Dextop",
   "uiDextopAccessibilityIsEnabledButNotConnectedOpenAccessibilitySettingsAndReconnectDextop": "Dextop 无障碍服务已启用但未连接，请在无障碍设置中重新连接",

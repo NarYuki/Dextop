@@ -1639,8 +1639,16 @@ open class MainActivity : FlutterActivity() {
             val command = PrivilegedAccess(logTag).execute(
                 "pm", "grant", packageName, Manifest.permission.WRITE_SECURE_SETTINGS
             )
+            // OxygenOS, ColorOS and HyperOS withhold this permission from the shell until a
+            // developer option is turned on; the raw stack trace does not say so (#24).
+            val grantPermission = "android.permission.GRANT_RUNTIME_PERMISSIONS"
+            val blockedByDevice = grantPermission in command.error || grantPermission in command.output
             check(command.succeeded) {
-                command.error.ifBlank { moe.n4tsu.dextop.localText("uiWRITESECURESETTINGSGrantFailed") }
+                if (blockedByDevice) {
+                    moe.n4tsu.dextop.localText("uiGrantBlockedByPermissionMonitoring")
+                } else {
+                    command.error.ifBlank { moe.n4tsu.dextop.localText("uiWRITESECURESETTINGSGrantFailed") }
+                }
             }
             Log.i(logTag, "grantSecureSettings complete")
         }

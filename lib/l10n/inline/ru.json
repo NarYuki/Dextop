@@ -1373,6 +1373,7 @@
   "ui0IsUnavailableOnThisFramework": "{0} недоступно в этой версии Android",
   "uiSettingsCommandFailed": "Ошибка команды настроек",
   "uiWRITESECURESETTINGSGrantFailed": "Не удалось выдать WRITE_SECURE_SETTINGS",
+  "uiGrantBlockedByPermissionMonitoring": "Это устройство блокирует выдачу разрешений через ADB. В параметрах разработчика включите «Отключить мониторинг разрешений» (OnePlus, OPPO, realme) или «Отладка по USB (настройки безопасности)» (Xiaomi), перезапустите привилегированную службу и повторите попытку.",
   "uiDextopIsStillFinishingItsPreviousSession": "Dextop ещё завершает предыдущий сеанс",
   "uiEnableDextopInAndroidAccessibilitySettingsBeforeStarting": "Включите Dextop в специальных возможностях Android перед запуском",
   "uiDextopAccessibilityIsEnabledButNotConnectedOpenAccessibilitySettingsAndReconnectDextop": "Специальные возможности Dextop включены, но не подключены. Переподключите Dextop в настройках",
