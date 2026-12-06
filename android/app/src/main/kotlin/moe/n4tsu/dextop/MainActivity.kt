@@ -1007,6 +1007,8 @@ open class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     private fun installedPrivilegeProviders(): List<PrivilegeProvider> {
         val flags = PackageManager.GET_PERMISSIONS
+        // Asked first: with Sui present its binder also serves a manager that is installed but not started.
+        val sui = moe.n4tsu.dextop.privilege.SuiProvider.available(applicationContext)
         return runCatching { packageManager.getInstalledPackages(flags) }
             .getOrDefault(emptyList())
             .asSequence()
@@ -1032,8 +1034,18 @@ open class MainActivity : FlutterActivity() {
                 )
             }
             .distinctBy { it.packageName }
-            .sortedWith(compareBy<PrivilegeProvider> { it.kind == "stellar" }.thenBy { it.displayName })
             .toList()
+            .let { installed ->
+                // Sui has no manager package; without this entry Dextop asks for Shizuku to be installed (#32).
+                if (sui && installed.none { it.kind == "shizuku" }) {
+                    installed + PrivilegeProvider(
+                        moe.n4tsu.dextop.privilege.SuiProvider.ID,
+                        moe.n4tsu.dextop.privilege.SuiProvider.NAME,
+                        "shizuku",
+                    )
+                } else installed
+            }
+            .sortedWith(compareBy<PrivilegeProvider> { it.kind == "stellar" }.thenBy { it.displayName })
     }
 
     private fun selectedPrivilegeProvider(providers: List<PrivilegeProvider>): PrivilegeProvider? {
