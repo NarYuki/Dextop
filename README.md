@@ -13,6 +13,11 @@
   <a href="https://play.google.com/store/apps/details?id=moe.n4tsu.gpdextop"><img src="docs/media/get-it-on-google-play.png" alt="Get it on Google Play" height="56"></a>
 </p>
 
+<p align="center">
+  <a href="https://trendshift.io/repositories/152234?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-152234" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/152234/daily?language=Dart" alt="NarYuki%2FDextop | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/152234?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-152234" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/152234/weekly?language=Dart" alt="NarYuki%2FDextop | Trendshift" width="250" height="55"/></a>
+</p>
+
 Dextop is an open-source Android app that creates a virtual display and provides a desktop-like workspace using only a smartphone. Dextop 1.5.0 and later include a built-in privileged access runtime, which works with Android system services to control app launching, window placement, touch input, orientation, and related desktop behavior.
 
 ## Community and feedback
