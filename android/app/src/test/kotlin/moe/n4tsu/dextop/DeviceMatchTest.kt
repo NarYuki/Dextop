@@ -56,6 +56,18 @@ class DeviceMatchTest {
         assertFalse(DesktopEnvironmentRegistry.resolve(xiaomiAurora).pinPhysicalMouseToDesktop)
     }
 
+    @Test fun colorosPinsHotpluggedMiceToDesktopAndOtherVendorsDoNot() {
+        for (identity in listOf(
+            DeviceIdentity("OnePlus", "OnePlus", "CPH2747", "OP611FL1", "OP611FL1", "OnePlus/OP611FL1/build", 37),
+            DeviceIdentity("oppo", "oppo", "PH110", "PH110", "PH110", "oppo/PH110/build", 36),
+            DeviceIdentity("realme", "realme", "RMX3852", "RE5893", "RE5893", "realme/RMX3852/build", 35),
+        )) {
+            assertTrue(DesktopEnvironmentRegistry.resolve(identity).pinPhysicalMouseToDesktop)
+        }
+        val vivo = DeviceIdentity("vivo", "vivo", "V2309A", "V2309A", "V2309A", "vivo/V2309A/build", 36)
+        assertFalse(DesktopEnvironmentRegistry.resolve(vivo).pinPhysicalMouseToDesktop)
+    }
+
     @Test fun normalizesAndMatchesAllSpecifiedFields() {
         val match = DeviceMatch(
             manufacturers = setOf("google"), models = setOf("pixel 9"),

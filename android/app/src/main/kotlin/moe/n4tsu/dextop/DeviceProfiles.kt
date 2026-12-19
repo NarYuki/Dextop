@@ -75,7 +75,14 @@ internal object DeviceProfiles {
                     defaultWindowManager = "dextop_book",
                 )
         },
-        vendor("coloros_family", setOf("oppo", "realme", "oneplus"), "nativeColorosDesktop"),
+        // ColorOS keeps the system pointer on the phone's main display during
+        // phone-only desktop sessions, so a physical mouse follows Android's
+        // normal routing and never reaches the Dextop desktop. Pin physical
+        // mice to the desktop display, mirroring the sony_xperia rule above.
+        DesktopEnvironmentRule("coloros_family", DeviceMatch(manufacturers = setOf("oppo", "realme", "oneplus"))) { identity ->
+            DesktopEnvironmentRegistry.vendorFreeform(identity, "coloros_family", "nativeColorosDesktop")
+                .copy(pinPhysicalMouseToDesktop = true)
+        },
         vendor("vivo_family", setOf("vivo", "iqoo"), "nativeOriginosFuntouchOsDesktop"),
         vendor("huawei_emui", setOf("huawei"), "nativeHuaweiEmuiDesktop"),
         vendor("honor_magicos", setOf("honor"), "nativeHonorMagicosDesktop"),
