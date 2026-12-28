@@ -13,7 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
-  shared_preferences: ^2.5.5
+  shared_preferences: ^2.5.6
   firebase_core: ^4.2.1
   firebase_analytics: ^12.0.4
   in_app_update: ^4.2.5
@@ -21,7 +21,7 @@ dependencies:
   file_picker: ^10.3.3
   share_plus: ^12.0.1
   material_3_expressive: 1.2.0
-  material_ui: 1.8.0
+  material_ui: 1.14.0
 
 # material_3_expressive with Dextop's patch (third_party/README.md).
 dependency_overrides:
