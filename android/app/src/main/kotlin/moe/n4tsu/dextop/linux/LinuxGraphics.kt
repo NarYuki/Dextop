@@ -69,6 +69,7 @@ internal object LinuxSettings {
         if (!it.has("landlockFastPath")) it.put("landlockFastPath", true)
         it.put("fastPathMode", LinuxFastMode.from(it.optString("fastPathMode")).id)
         if (!it.has("uiScale")) it.put("uiScale", 100)
+        if (!it.has("uprightWindows")) it.put("uprightWindows", true)
         if (!it.has("dnsServers")) it.put("dnsServers", org.json.JSONArray())
         if (!it.has("defaultContainer")) it.put("defaultContainer", "")
     }
@@ -102,6 +103,7 @@ internal object LinuxSettings {
         if (update.has("landlockFastPath")) merged.put("landlockFastPath", update.getBoolean("landlockFastPath"))
         if (update.has("fastPathMode")) merged.put("fastPathMode", LinuxFastMode.from(update.getString("fastPathMode")).id)
         if (update.has("flatpakCompatibility")) merged.put("flatpakCompatibility", update.getBoolean("flatpakCompatibility"))
+        if (update.has("uprightWindows")) merged.put("uprightWindows", update.getBoolean("uprightWindows"))
         if (update.has("hardLinks")) merged.put("hardLinks", update.getBoolean("hardLinks"))
         if (update.has("defaultContainer")) {
             val id = update.optString("defaultContainer")
@@ -164,6 +166,9 @@ internal object LinuxSettings {
         save(containerFile(id), merged)
         return merged
     }
+
+    /** Whether Android turns Linux windows to match a panel mounted at an angle; on by default. */
+    val uprightWindows: Boolean get() = read().optBoolean("uprightWindows", true)
 
     fun uiScale(id: String, desktopId: String): Int =
         LinuxUiScale.resolve(read().optInt("uiScale", 100), appMode(id, desktopId).let {

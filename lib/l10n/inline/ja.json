@@ -1612,5 +1612,8 @@
   "uiPressToSwitchHoldForSplitScreen": "押して切り替え、長押しで2画面",
   "uiSplitZoomAndFullScreen": "2画面・拡大率・全画面",
   "uiClosesThePageOrGoesBackInAnApp": "ページを閉じる、アプリでは1つ戻る",
-  "uiTheBarAndGesturePractice": "バーの使い方と、操作の練習"
+  "uiTheBarAndGesturePractice": "バーの使い方と、操作の練習",
+  "uiWindowOrientation": "ウィンドウの向き",
+  "uiKeepWindowsUpright": "ウィンドウを正しい向きに保つ",
+  "uiKeepWindowsUprightDescription": "一部の折りたたみ機の内側画面のように、横向きに取り付けられた画面に合わせて Linux ウィンドウを回転します。次に開いたウィンドウから適用されます。"
 }

@@ -1612,5 +1612,8 @@
   "uiPressToSwitchHoldForSplitScreen": "Нажмите — переключить, удерживайте — два окна",
   "uiSplitZoomAndFullScreen": "Два окна, масштаб и полный экран",
   "uiClosesThePageOrGoesBackInAnApp": "Закрывает страницу, в приложении — назад",
-  "uiTheBarAndGesturePractice": "Панель и тренировка жестов"
+  "uiTheBarAndGesturePractice": "Панель и тренировка жестов",
+  "uiWindowOrientation": "Ориентация окон",
+  "uiKeepWindowsUpright": "Держать окна в правильном положении",
+  "uiKeepWindowsUprightDescription": "Поворачивает окна Linux под экраны, установленные боком, например внутренний экран некоторых складных устройств. Применяется к окнам, открытым после этого."
 }

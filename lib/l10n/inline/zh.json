@@ -1612,5 +1612,8 @@
   "uiPressToSwitchHoldForSplitScreen": "按下切换，长按分屏",
   "uiSplitZoomAndFullScreen": "分屏、缩放和全屏",
   "uiClosesThePageOrGoesBackInAnApp": "关闭页面，在应用中返回上一步",
-  "uiTheBarAndGesturePractice": "侧栏的用法和手势练习"
+  "uiTheBarAndGesturePractice": "侧栏的用法和手势练习",
+  "uiWindowOrientation": "窗口方向",
+  "uiKeepWindowsUpright": "保持窗口方向正确",
+  "uiKeepWindowsUprightDescription": "针对横向安装的屏幕（例如部分折叠屏的内屏）旋转 Linux 窗口。对之后打开的窗口生效。"
 }

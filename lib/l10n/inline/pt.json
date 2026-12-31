@@ -1612,5 +1612,8 @@
   "uiPressToSwitchHoldForSplitScreen": "Prima para mudar, mantenha para dividir o ecrã",
   "uiSplitZoomAndFullScreen": "Dividir, zoom e ecrã inteiro",
   "uiClosesThePageOrGoesBackInAnApp": "Fecha a página ou recua na app",
-  "uiTheBarAndGesturePractice": "A barra e prática de gestos"
+  "uiTheBarAndGesturePractice": "A barra e prática de gestos",
+  "uiWindowOrientation": "Orientação das janelas",
+  "uiKeepWindowsUpright": "Manter as janelas direitas",
+  "uiKeepWindowsUprightDescription": "Roda as janelas Linux para corresponder a ecrãs montados de lado, como o ecrã interior de alguns dobráveis. Aplica-se às janelas abertas a partir de agora."
 }

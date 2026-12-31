@@ -338,7 +338,7 @@ void linux_gpu_image_ref(struct linux_gpu_image *image) { if (image) image->refs
 
 #include "deck_output.inc"
 
-struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *g, ANativeWindow *native, bool deck_direct) {
+struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *g, ANativeWindow *native, bool deck_direct, bool upright) {
     if (!g || g->failed || !native) return NULL;
     struct linux_gpu_window *w = calloc(1, sizeof(*w));
     if (!w) return NULL;
@@ -384,7 +384,7 @@ struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *g, ANativeWin
     // The scene is drawn upright, so the compositor has to turn it to the panel. Passing
     // currentTransform would claim that it is already turned, which shows it sideways on panels
     // mounted at an angle (the inner screen of some foldables). An upright panel reports identity.
-    VkSurfaceTransformFlagBitsKHR transform = caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+    VkSurfaceTransformFlagBitsKHR transform = upright && (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
         ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
     VkSwapchainCreateInfoKHR swap = {.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface = w->surface, .minImageCount = n, .imageFormat = format.format,
