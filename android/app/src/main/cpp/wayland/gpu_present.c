@@ -381,12 +381,17 @@ struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *g, ANativeWin
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
     if (!(caps.supportedCompositeAlpha & alpha)) alpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     if (!(caps.supportedCompositeAlpha & alpha)) alpha = (VkCompositeAlphaFlagBitsKHR)(caps.supportedCompositeAlpha & -caps.supportedCompositeAlpha);
+    // The scene is drawn upright, so the compositor has to turn it to the panel. Passing
+    // currentTransform would claim that it is already turned, which shows it sideways on panels
+    // mounted at an angle (the inner screen of some foldables). An upright panel reports identity.
+    VkSurfaceTransformFlagBitsKHR transform = caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+        ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
     VkSwapchainCreateInfoKHR swap = {.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface = w->surface, .minImageCount = n, .imageFormat = format.format,
         .imageColorSpace = format.colorSpace, .imageExtent = w->extent, .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
-        .preTransform = caps.currentTransform, .compositeAlpha = alpha, .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+        .preTransform = transform, .compositeAlpha = alpha, .presentMode = VK_PRESENT_MODE_FIFO_KHR,
         .clipped = VK_TRUE};
     if (g->CreateSwapchainKHR(g->device, &swap, NULL, &w->swapchain) != VK_SUCCESS) goto fail;
     if (g->GetSwapchainImagesKHR(g->device, w->swapchain, &w->image_count, NULL) != VK_SUCCESS) goto fail;
