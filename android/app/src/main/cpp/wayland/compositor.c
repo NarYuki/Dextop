@@ -162,6 +162,8 @@ struct xdg {
     int window_w, window_h;
     bool needs_redraw;
     bool deck_direct;
+    /* Android turns the picture to match a panel mounted at an angle. */
+    bool upright;
     bool deck_30, deck_no_vsync;
     bool deck; /* gamescope from the Deck launcher, not ordinary Linux windows */
     bool frame_announced;
@@ -709,7 +711,8 @@ static bool gpu_draw_window(struct xdg *xdg) {
                 LOGI("GPU output resized window=%u pixels=%dx%d", xdg->window_id, width, height);
             }
         }
-        if (!xdg->gpu_window) xdg->gpu_window = linux_gpu_window_create(xdg->comp->gpu, xdg->window, xdg->deck && xdg->deck_direct);
+        if (!xdg->gpu_window) xdg->gpu_window = linux_gpu_window_create(xdg->comp->gpu, xdg->window,
+            xdg->deck && xdg->deck_direct, xdg->upright);
         if (xdg->gpu_window) result = linux_gpu_present_scene(xdg->gpu_window, draws, job->count,
             width, height, &job->fence);
     }
@@ -2918,6 +2921,7 @@ static void run_command(struct comp *comp, struct command *cmd) {
                 xdg->deck_direct = cmd->a != 0;
                 xdg->deck_30 = cmd->b != 0;
                 xdg->deck_no_vsync = cmd->c != 0;
+                xdg->upright = cmd->d != 0;
                 xdg->frame_announced = false;
                 xdg->window = cmd->window;
                 cmd->window = NULL;
@@ -3243,12 +3247,13 @@ Java_moe_n4tsu_dextop_linux_WaylandCompositor_nativeStop(JNIEnv *env, jclass cls
 }
 
 JNIEXPORT void JNICALL
-Java_moe_n4tsu_dextop_linux_WaylandCompositor_nativeAttach(JNIEnv *env, jclass cls, jlong handle, jint id, jobject surface, jboolean deck_direct, jboolean deck_30, jboolean no_vsync) {
+Java_moe_n4tsu_dextop_linux_WaylandCompositor_nativeAttach(JNIEnv *env, jclass cls, jlong handle, jint id, jobject surface, jboolean deck_direct, jboolean deck_30, jboolean no_vsync, jboolean upright) {
     struct command *cmd = command(CMD_ATTACH, id);
     if (!cmd) return;
     cmd->a = deck_direct;
     cmd->b = deck_30;
     cmd->c = no_vsync;
+    cmd->d = upright;
     cmd->window = ANativeWindow_fromSurface(env, surface);
     post(COMP(handle), cmd);
 }

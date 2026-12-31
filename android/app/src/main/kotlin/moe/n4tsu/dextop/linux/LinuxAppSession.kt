@@ -708,7 +708,7 @@ internal class LinuxAppSession(
 
     fun attachSurface(id: Int, surface: Surface, deckDirect: Boolean = false, deck30: Boolean = false, noVsync: Boolean = false): Boolean {
         if (isWayland(id)) return wayland?.takeIf { it.running }?.let {
-            it.attach(id and WAYLAND_ID.inv(), surface, deckDirect, deck30, noVsync)
+            it.attach(id and WAYLAND_ID.inv(), surface, deckDirect, deck30, noVsync, LinuxSettings.uprightWindows)
             true
         } ?: false
         val window = windows[id] ?: return false

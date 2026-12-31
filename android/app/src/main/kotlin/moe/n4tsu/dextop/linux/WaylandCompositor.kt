@@ -35,7 +35,7 @@ internal class WaylandCompositor(
 
         @JvmStatic private external fun nativeStart(socketName: String, width: Int, height: Int, callback: Callback): Long
         @JvmStatic private external fun nativeStop(handle: Long)
-        @JvmStatic private external fun nativeAttach(handle: Long, id: Int, surface: Surface, deckDirect: Boolean, deck30: Boolean, noVsync: Boolean)
+        @JvmStatic private external fun nativeAttach(handle: Long, id: Int, surface: Surface, deckDirect: Boolean, deck30: Boolean, noVsync: Boolean, upright: Boolean)
         @JvmStatic private external fun nativeDetach(handle: Long, id: Int)
         @JvmStatic private external fun nativeOutput(handle: Long, width: Int, height: Int, refreshMilliHz: Int)
         @JvmStatic private external fun nativeDeckVsync(handle: Long, frameTimeNanos: Long)
@@ -108,9 +108,10 @@ internal class WaylandCompositor(
     private val surfaces = java.util.concurrent.ConcurrentHashMap<Int, Surface>()
 
     @Synchronized
-    fun attach(id: Int, surface: Surface, deckDirect: Boolean = false, deck30: Boolean = false, noVsync: Boolean = false) {
+    fun attach(id: Int, surface: Surface, deckDirect: Boolean = false, deck30: Boolean = false, noVsync: Boolean = false,
+        upright: Boolean = true) {
         if (!running) return
-        nativeAttach(handle, id, surface, deckDirect, deck30, noVsync)
+        nativeAttach(handle, id, surface, deckDirect, deck30, noVsync, upright)
         surfaces.put(id, surface)?.takeIf { it !== surface }?.release()
     }
     @Synchronized

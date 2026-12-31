@@ -512,6 +512,20 @@ class _LinuxSettingsPageState extends State<LinuxSettingsPage> {
           enabled: !saving,
           onChanged: (value) => _save({'uiScale': value}),
         ),
+        LinuxSection(t('uiWindowOrientation')),
+        LinuxGroup(
+          children: [
+            LinuxToggle(
+              value: settings?['uprightWindows'] != false,
+              onChanged: saving
+                  ? null
+                  : (value) => _save({'uprightWindows': value}),
+              icon: M3EIcons.screen_rotation_rounded,
+              title: t('uiKeepWindowsUpright'),
+              subtitle: t('uiKeepWindowsUprightDescription'),
+            ),
+          ],
+        ),
       ],
       LinuxSection(
         _forContainer ? l.linuxGpuSection : l.linuxGpuDefaultSection,

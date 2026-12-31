@@ -17,7 +17,10 @@ void linux_gpu_image_destroy(struct linux_gpu_image *image);
 void linux_gpu_image_ref(struct linux_gpu_image *image);
 struct linux_gpu_image *linux_gpu_upload_rgba(struct linux_gpu *gpu, int width, int height,
     const void *pixels, uint32_t stride);
-struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *gpu, ANativeWindow *window, bool deck_direct);
+/* upright: Android turns the picture to match the panel; without it the picture is
+ * presented as if it already matched. */
+struct linux_gpu_window *linux_gpu_window_create(struct linux_gpu *gpu, ANativeWindow *window, bool deck_direct,
+    bool upright);
 void linux_gpu_window_destroy(struct linux_gpu_window *window);
 
 /* 1: submitted, 0: retry later, -1: failed. acquire_fd remains caller-owned.

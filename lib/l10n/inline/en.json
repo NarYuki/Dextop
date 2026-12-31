@@ -1612,5 +1612,8 @@
   "uiPressToSwitchHoldForSplitScreen": "Press to switch, hold for split screen",
   "uiSplitZoomAndFullScreen": "Split, zoom and full screen",
   "uiClosesThePageOrGoesBackInAnApp": "Closes the page, or goes back in an app",
-  "uiTheBarAndGesturePractice": "The bar, and gesture practice"
+  "uiTheBarAndGesturePractice": "The bar, and gesture practice",
+  "uiWindowOrientation": "Window orientation",
+  "uiKeepWindowsUpright": "Keep windows upright",
+  "uiKeepWindowsUprightDescription": "Turns Linux windows to match screens that are mounted sideways, such as the inner screen of some foldables. Applies to windows opened from now on."
 }
