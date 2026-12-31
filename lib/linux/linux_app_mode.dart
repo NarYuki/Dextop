@@ -124,6 +124,28 @@ class _LinuxAppModePageState extends State<LinuxAppModePage> {
           t: t,
           onChanged: (value) => _set('uiScale', value == 0 ? 'auto' : '$value'),
         ),
+        LinuxSection(t('uiStatusAndNavigationBars')),
+        _group('bars', [
+          ('auto', t('uiUseGlobalSetting'), null, M3EIcons.auto_mode_rounded),
+          (
+            'shown',
+            t('uiShowTheBars'),
+            t('uiWindowsStayClearOfTheBarsAndTheCamera'),
+            M3EIcons.fullscreen_exit_rounded,
+          ),
+          (
+            'hidden',
+            t('uiHideTheBars'),
+            t('uiFillsTheScreenAroundTheCameraTooSwipeFromAnEdgeToShowTheBars'),
+            M3EIcons.fullscreen_rounded,
+          ),
+          (
+            'belowCamera',
+            t('uiHideTheBarsAvoidTheCamera'),
+            t('uiLeavesOutTheStripWithTheCamera'),
+            M3EIcons.photo_camera_rounded,
+          ),
+        ]),
         LinuxSection(t('uiDisplaySystem')),
         _group('display', [
           ('auto', t('uiAutomatic'), null, M3EIcons.auto_mode_rounded),

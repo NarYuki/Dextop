@@ -505,6 +505,40 @@ class _LinuxSettingsPageState extends State<LinuxSettingsPage> {
             ),
           ],
         ),
+        LinuxSection(t('uiStatusAndNavigationBars')),
+        LinuxGroup(
+          children: [
+            for (final (value, title, subtitle, icon) in [
+              (
+                'shown',
+                t('uiShowTheBars'),
+                t('uiWindowsStayClearOfTheBarsAndTheCamera'),
+                M3EIcons.fullscreen_exit_rounded,
+              ),
+              (
+                'hidden',
+                t('uiHideTheBars'),
+                t('uiFillsTheScreenAroundTheCameraTooSwipeFromAnEdgeToShowTheBars'),
+                M3EIcons.fullscreen_rounded,
+              ),
+              (
+                'belowCamera',
+                t('uiHideTheBarsAvoidTheCamera'),
+                t('uiLeavesOutTheStripWithTheCamera'),
+                M3EIcons.photo_camera_rounded,
+              ),
+            ])
+              LinuxChoice<String>(
+                value: value,
+                groupValue: '${settings?['windowBars'] ?? 'shown'}',
+                enabled: !saving,
+                onChanged: (v) => _save({'windowBars': v}),
+                icon: icon,
+                title: title,
+                subtitle: subtitle,
+              ),
+          ],
+        ),
         LinuxSection(t('uiDisplayScale')),
         LinuxScaleSetting(
           value: (settings?['uiScale'] as num?)?.toInt() ?? 100,

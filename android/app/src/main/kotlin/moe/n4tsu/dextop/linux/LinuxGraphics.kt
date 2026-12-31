@@ -66,6 +66,7 @@ internal object LinuxSettings {
         if (!chosen) it.put("gpu", it.optJSONObject("gpuProbe")?.takeIf { probe -> probe.optInt("version") >= LinuxGpuProbe.VERSION }
             ?.optString("recommended")?.takeIf { id -> id.isNotEmpty() }
             ?: (if (LinuxGraphics.turnipCapable) LinuxGpuMode.TURNIP else LinuxGpuMode.HARDWARE).id)
+        it.put(LinuxWindowBars.GLOBAL_KEY, LinuxWindowBars.of(it.optString(LinuxWindowBars.GLOBAL_KEY)).id)
         if (!it.has("landlockFastPath")) it.put("landlockFastPath", true)
         it.put("fastPathMode", LinuxFastMode.from(it.optString("fastPathMode")).id)
         if (!it.has("uiScale")) it.put("uiScale", 100)
@@ -99,6 +100,9 @@ internal object LinuxSettings {
         update.optString("gpu").takeIf { it.isNotEmpty() }?.let { merged.put("gpu", LinuxGpuMode.of(it).id) }
         // Back to the device test's recommendation.
         if (update.optBoolean("gpuRecommended")) merged.remove("gpu")
+        if (update.has(LinuxWindowBars.GLOBAL_KEY)) {
+            merged.put(LinuxWindowBars.GLOBAL_KEY, LinuxWindowBars.of(update.getString(LinuxWindowBars.GLOBAL_KEY)).id)
+        }
         if (update.has("landlockFastPath")) merged.put("landlockFastPath", update.getBoolean("landlockFastPath"))
         if (update.has("fastPathMode")) merged.put("fastPathMode", LinuxFastMode.from(update.getString("fastPathMode")).id)
         if (update.has("flatpakCompatibility")) merged.put("flatpakCompatibility", update.getBoolean("flatpakCompatibility"))
@@ -119,6 +123,7 @@ internal object LinuxSettings {
         "display" to setOf("x11", "wayland", LinuxGpuWindow.MODE),
         "renderer" to setOf("software"),
         "gl" to setOf("override"),
+        LinuxWindowBars.APP_KEY to LinuxWindowBars.entries.map { it.id }.toSet(),
     )
 
     /** How [desktopId] of [id] is to run, as chosen in its app menu; empty for automatic. */
