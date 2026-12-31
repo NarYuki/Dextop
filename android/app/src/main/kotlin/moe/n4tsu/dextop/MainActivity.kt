@@ -46,17 +46,16 @@ open class MainActivity : FlutterActivity() {
 
         private var instance: MainActivity? = null
         private var phoneTaskId = -1
-        private var orientationBeforeSession = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        private var physicalOrientationBeforeSession = android.content.res.Configuration.ORIENTATION_UNDEFINED
+        private var orientationBeforeSession: Int? = null
 
         fun rememberOrientation() {
-            instance?.let {
-                orientationBeforeSession = it.requestedOrientation
-                physicalOrientationBeforeSession = it.resources.configuration.orientation
+            if (orientationBeforeSession == null) {
+                orientationBeforeSession = instance?.requestedOrientation
             }
         }
 
         fun setDisplayOrientation(portrait: Boolean, reverse: Boolean = false) {
+            rememberOrientation()
             instance?.requestedOrientation = when {
                 portrait && reverse -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
                 portrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -66,21 +65,9 @@ open class MainActivity : FlutterActivity() {
         }
 
         fun restoreOrientation() {
-            instance?.let { activity ->
-                activity.requestedOrientation = orientationBeforeSession
-                if (orientationBeforeSession == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-                    activity.requestedOrientation = when (physicalOrientationBeforeSession) {
-                        android.content.res.Configuration.ORIENTATION_PORTRAIT ->
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                        android.content.res.Configuration.ORIENTATION_LANDSCAPE ->
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    }
-                    activity.window.decorView.postDelayed({
-                        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    }, 500)
-                }
-            }
+            val previous = orientationBeforeSession ?: return
+            instance?.requestedOrientation = previous
+            orientationBeforeSession = null
         }
 
         fun phoneTaskId(): Int = phoneTaskId
@@ -1180,12 +1167,6 @@ open class MainActivity : FlutterActivity() {
             return
         }
         Log.i(logTag, "startDisplay ${width}x$height/$density decorations=$decorations secure=$secure")
-        rememberOrientation()
-        requestedOrientation = if (height > width) {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        }
         pendingStartResult = result
         permissionHandler.postDelayed(startTimeout, 12_000)
         MirrorService.launch(this, width, height, density, secure, decorations) { outcome ->
@@ -1205,21 +1186,25 @@ open class MainActivity : FlutterActivity() {
         pendingStartResult?.error("start_cancelled", moe.n4tsu.dextop.localText("uiDextopStartupWasCancelled"), null)
         pendingStartResult = null
         MirrorService.stopActive()
-        restoreOrientation()
         result.success(null)
     }
 
     private fun discardRecovery(result: MethodChannel.Result) {
         Log.i(logTag, "discardRecovery")
-        MirrorService.stopActive()
+        if (MirrorService.ownsPhoneSession()) {
+            MirrorService.stopActive()
+            result.success(null)
+            return
+        }
         runCatching {
             val journal = SessionJournal(this)
             runCatching { DisplayEnvironmentSettings(this).restoreTopology() }
                 .onFailure { Log.e(logTag, "discard recovery topology restoration failed", it) }
-            runCatching {
-                PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)
-            }.onFailure { Log.e(logTag, "discard recovery rotation restoration failed", it) }
             journal.restoreSystemSettings()
+            restoreOrientation()
+            check(PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)) {
+                localText("uiTheActiveDisplayIsUnavailableForOrientationChange")
+            }
             // Recovery restores Dextop-owned display and system settings only.
             // Accessibility is a user-managed permission; removing this app
             // from ENABLED_ACCESSIBILITY_SERVICES is especially disruptive on
@@ -1229,8 +1214,7 @@ open class MainActivity : FlutterActivity() {
                     "cmd", "statusbar", "send-disable-flag", "none"
                 )
             }
-            journal.clear()
-            restoreOrientation()
+            check(journal.clear()) { localText("uiUnableToRestoreTheDeviceState") }
             getSharedPreferences("dextop_cleanup_state", MODE_PRIVATE).edit()
                 .putBoolean("cleanup_pending", false)
                 .putBoolean("paused_by_user", false)
@@ -1291,15 +1275,20 @@ open class MainActivity : FlutterActivity() {
     }
 
     private fun repairAndroid(result: MethodChannel.Result) {
-        runCatching {
+        if (MirrorService.ownsPhoneSession()) {
             MirrorService.stopActive()
+            result.success(null)
+            return
+        }
+        runCatching {
             val journal = SessionJournal(this)
             runCatching { DisplayEnvironmentSettings(this).restoreTopology() }
                 .onFailure { Log.e(logTag, "repair topology restoration failed", it) }
-            runCatching {
-                PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)
-            }.onFailure { Log.e(logTag, "repair rotation restoration failed", it) }
             journal.restoreSystemSettings()
+            restoreOrientation()
+            check(PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)) {
+                localText("uiTheActiveDisplayIsUnavailableForOrientationChange")
+            }
             // Keep the user's AccessibilityService selection intact. Restore
             // permission must not turn off Dextop on builds that require the
             // user to enable Accessibility manually.
@@ -1307,8 +1296,7 @@ open class MainActivity : FlutterActivity() {
                 val access = PrivilegedAccess(logTag)
                 access.execute("cmd", "statusbar", "send-disable-flag", "none")
             }
-            journal.clear()
-            restoreOrientation()
+            check(journal.clear()) { localText("uiUnableToRestoreTheDeviceState") }
             getSharedPreferences("dextop_cleanup_state", MODE_PRIVATE).edit()
                 .putBoolean("cleanup_pending", false)
                 .putBoolean("paused_by_user", false)

@@ -128,6 +128,21 @@ internal class DiagnosticReport(private val context: Context) {
             "force_desktop_mode_on_external_displays", "adb_wifi_enabled").forEach {
             sb.append(line(it, Settings.Global.getString(context.contentResolver, it)))
         }
+        listOf(Settings.System.ACCELEROMETER_ROTATION, Settings.System.USER_ROTATION).forEach {
+            sb.append(line(it, Settings.System.getString(context.contentResolver, it)))
+        }
+        sb.append(line("device_state_rotation_lock", runCatching {
+            Settings.Secure.getString(context.contentResolver, PhoneRotationPolicy.POSTURE_LOCK)
+        }.getOrNull()))
+        sb.append(line("phone_rotation_return_status", context.getSharedPreferences(
+            "dextop_cleanup_state", Context.MODE_PRIVATE
+        ).getString("phone_rotation_return_status", null)))
+        sb.append(line("phone_rotation_return_timing", context.getSharedPreferences(
+            "dextop_cleanup_state", Context.MODE_PRIVATE
+        ).getString("phone_rotation_return_timing", null)))
+        sb.append(line("phone_rotation_cover_reaffirm_status", context.getSharedPreferences(
+            "dextop_cleanup_state", Context.MODE_PRIVATE
+        ).getString("phone_rotation_cover_reaffirm_status", null)))
         sb.append("\n[LAST COMPLETED DEXTOP SESSION]\n")
         sb.append(OperationLog.readLastSession(context).ifBlank { "(empty)\n" })
         return sb.toString()
