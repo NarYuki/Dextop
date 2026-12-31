@@ -720,6 +720,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Automatically enable laptop mode when a supported fold angle is detected';
 
   @override
+  String get foldableStopOnClose => 'Stop desktop when folded closed';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      'Ends the desktop session on a full fold. Locking the phone while open still resumes the session.';
+
+  @override
   String get topologyNoDisplays => 'No displays are available to arrange';
 
   @override

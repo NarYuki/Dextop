@@ -725,6 +725,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Автоматически включать режим ноутбука при поддерживаемом угле сгиба';
 
   @override
+  String get foldableStopOnClose => 'Завершать рабочий стол при полном складывании';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      'При полном складывании сеанс рабочего стола завершается. При блокировке раскрытого устройства сеанс возобновляется.';
+
+  @override
   String get topologyNoDisplays => 'Нет дисплеев для размещения';
 
   @override

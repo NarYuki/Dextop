@@ -424,14 +424,25 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             }
         }
 
+        private fun isKnownFold8Hardware(): Boolean {
+            val model = Build.MODEL.uppercase().filter(Char::isLetterOrDigit)
+            val device = listOf(Build.DEVICE, Build.PRODUCT)
+                .map { it.uppercase().filter(Char::isLetterOrDigit) }
+            return (FOLD8_SPECIAL_MODEL_IDS + FOLD8_ULTRA_MODEL_IDS)
+                .any { model.startsWith(it) } ||
+                device.any { it.startsWith(FOLD8_SPECIAL_DEVICE_PREFIX) ||
+                    it.startsWith(FOLD8_ULTRA_DEVICE_PREFIX) }
+        }
+
         /**
          * A cover session is only exposed on devices for which at least one
          * hardware foldability signal is available.  While the accessibility
          * service is connected the WindowManager folding API is also queried;
          * before that, a hinge sensor or multiple internal panels is enough to
-         * identify a foldable without relying on a model-name allowlist.
+         * identify a foldable, with the known Fold8 hardware as a fallback.
          */
         fun isFoldableDevice(context: Context? = null): Boolean {
+            if (isKnownFold8Hardware()) return true
             instance?.let { if (it.isFoldableDevice()) return true }
             val resolved = context ?: return false
             val displays = resolved.getSystemService(DisplayManager::class.java)
@@ -1421,6 +1432,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private var castRouteCallback: MediaRouter.Callback? = null
     private var castSessionListener: SessionManagerListener<CastSession>? = null
     private var castCompatibilityStreamer: CastCompatibilityStreamer? = null
+    private var foldCloseCastInitialized = false
     private var refreshRateReapplyGeneration = 0
     private var topologyReapplyGeneration = 0
     private val physicalInputRoutingSupported: Boolean
@@ -1575,6 +1587,14 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private var inputManager: InputManager? = null
     private var sensorManager: SensorManager? = null
     private var hingeAngle: Float? = null
+    private var latestPhysicalHingeAt: Long? = null
+    private val foldClosePolicy = FoldClosePolicy()
+    private val foldCloseHandler by lazy { Handler(mainLooper) }
+    private var foldCloseGeneration = 0L
+    private var foldCloseCheckScheduled = false
+    private var foldCloseUnlockRetryGeneration: Int? = null
+    private var foldCloseHardwareCapable = false
+    private var foldCloseSuspendedIndependentOutput = false
     private var filteredHingeAngle: Float? = null
     private var pendingLaptopMode: Boolean? = null
     private var pendingLaptopModeSince = 0L
@@ -1815,7 +1835,9 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         override fun onSensorChanged(event: SensorEvent?) {
             val angle = event?.values?.firstOrNull() ?: return
             hingeAngle = angle
+            latestPhysicalHingeAt = SystemClock.elapsedRealtime()
             refreshFoldingApiState("hinge_sensor")
+            if (checkFoldClose("hinge sensor") == FoldClosePolicy.Decision.STOP) return
             Log.d(logTag, "hinge angle=$angle laptop=$laptopModeActive")
             OperationLog.i(
                 this@MirrorService,
@@ -1851,6 +1873,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
             refreshFoldingApiState("display_added", force = true)
+            if (checkFoldClose("display added") == FoldClosePolicy.Decision.STOP) return
             scheduleCoverDisplayLifecycleCheck("display_added_$displayId")
             if (active) OperationLog.i(
                 this@MirrorService,
@@ -1871,6 +1894,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         override fun onDisplayRemoved(displayId: Int) {
             val removedPhysicalExternalDisplay = displayId in knownPhysicalExternalDisplayIds
             refreshFoldingApiState("display_removed", force = true)
+            if (checkFoldClose("display removed") == FoldClosePolicy.Decision.STOP) return
             scheduleCoverDisplayLifecycleCheck("display_removed_$displayId")
             if (active) OperationLog.i(
                 this@MirrorService,
@@ -1893,6 +1917,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         override fun onDisplayChanged(displayId: Int) {
             // Preserve the edge walk before refreshing a changed source display.
             refreshFoldingApiState("display_changed", force = true)
+            if (checkFoldClose("display changed") == FoldClosePolicy.Decision.STOP) return
             scheduleCoverDisplayLifecycleCheck("display_changed_$displayId")
             if (active) OperationLog.i(
                 this@MirrorService,
@@ -2067,6 +2092,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             // phone's own desktop: on an Auto-only session it removed the car display and, after
             // unlock, recreated the session as a phone desktop that opened on the phone.
             if (autoOnlySession) return
+            if (checkFoldClose("screen lifecycle") == FoldClosePolicy.Decision.STOP) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> if (externalOutput?.mode == "external") {
                     OperationLog.i(this@MirrorService, "ExternalOutput", "phone screen off; the external desktop stays")
@@ -2093,6 +2119,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private val hostDisplayMonitor = object : Runnable {
         override fun run() {
             if (!active || suspendedForLockScreen) return
+            if (checkFoldClose("display monitor") == FoldClosePolicy.Decision.STOP) return
             // WindowManager folding callbacks are not delivered consistently
             // during Samsung panel hand-off. Poll the posture while a session
             // is active so a flat/half-open transition is still observed even
@@ -2779,6 +2806,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         refreshMenuGeometryAfterDisplayChange()
+        if (checkFoldClose("configuration change") == FoldClosePolicy.Decision.STOP) return
         if (!active || suspendedForLockScreen) return
         refreshFoldingApiState("configuration_changed", force = true)
         scheduleLaptopModeReevaluation("configuration_changed")
@@ -2987,6 +3015,10 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             Log.e(logTag, "start rejected: Shizuku binder is unavailable", error)
             return
         }
+        if (!suspendedForLockScreen) {
+            resetFoldCloseMonitor()
+            foldCloseHardwareCapable = false
+        }
         val cleanupPreferences = getSharedPreferences("dextop_cleanup_state", MODE_PRIVATE)
         pendingPausedWorkspace = cleanupPreferences
             .takeIf { it.getBoolean("paused_by_user", false) }
@@ -3000,6 +3032,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             .commit()
         suspendedForLockScreen = false
         suspendedConfig = null
+        foldCloseSuspendedIndependentOutput = false
         keyguardLockObservedSinceScreenOff = false
         unlockCandidateSince = 0L
         unlockResumeScheduled = false
@@ -3088,6 +3121,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         active = true
         startHostDisplayMonitor()
         setPhoneNavigationDisabled(true)
+        checkFoldClose("session start")
         Log.i(logTag, "start direct ${targetWidth}x$targetHeight/$density")
     }
 
@@ -6015,7 +6049,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         // stable hardware capability signal, not an automatic-posture signal.
         // Without it, even the explicit overlay action is rejected as a
         // phone-sized non-foldable before the laptop deck is created.
-        if (laptopFoldProfile() == LaptopFoldProfile.FOLD8) return true
+        if (isKnownFold8Hardware()) return true
         // A fold transition can make WindowManager briefly publish an empty
         // feature list while the inactive panel is being attached.  That is
         // not proof that the device stopped being foldable. Keep the positive
@@ -9383,6 +9417,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         val router = MediaRouter.getInstance(this)
         castMediaRouter = router
         val sessionManager = CastContext.getSharedInstance(this).sessionManager
+        foldCloseCastInitialized = true
         lateinit var renderRoutes: () -> Unit
         lateinit var routeCallback: MediaRouter.Callback
         var scanning = true
@@ -11590,6 +11625,103 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         root?.let { windowManager?.updateViewLayout(it, params) }
     }
 
+    private fun resetFoldCloseMonitor() {
+        foldCloseGeneration += 1
+        foldCloseCheckScheduled = false
+        foldCloseUnlockRetryGeneration = null
+        foldCloseSuspendedIndependentOutput = false
+        foldClosePolicy.reset()
+    }
+
+    private fun hasIndependentFoldCloseOutput(): Boolean {
+        val cover = coverDisplayController.state()
+        val castActive = castCompatibilityStreamer != null ||
+            (foldCloseCastInitialized && runCatching {
+                CastContext.getSharedInstance(this).sessionManager.currentCastSession != null
+            }.getOrDefault(true))
+        return autoOnlySession || externalOutput != null || castActive ||
+            cover.desktopActive || cover.trackpadActive ||
+            cover.backButtonsActive || cover.androidVisible
+    }
+
+    private fun isFoldCloseEnabled(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.foldable_stop_on_close", false)
+
+    private fun checkFoldClose(reason: String): FoldClosePolicy.Decision {
+        val enabled = active && !stopping && !demoMode && isFoldCloseEnabled()
+        if (enabled && !foldCloseHardwareCapable) {
+            foldCloseHardwareCapable = isFoldableDevice()
+        }
+        // An independently owned output can disappear during ordinary lock
+        // suspension; don't convert that suspended session into a phone-only one.
+        val eligible = enabled && foldCloseHardwareCapable &&
+            !hasIndependentFoldCloseOutput() &&
+            !(suspendedForLockScreen && foldCloseSuspendedIndependentOutput)
+        if (!eligible) {
+            foldClosePolicy.observe(false, 0, null, null, null, false, false)
+            return FoldClosePolicy.Decision.KEEP
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val manager = getSystemService(DisplayManager::class.java)
+        fun physicalPanel(display: Display?): FoldClosePolicy.Panel? =
+            display?.mode?.let { FoldClosePolicy.Panel(it.physicalWidth, it.physicalHeight) }
+        val panel = physicalPanel(manager.getDisplay(Display.DEFAULT_DISPLAY))
+        val largestPanel = internalDisplays(manager).mapNotNull(::physicalPanel)
+            .maxByOrNull { it.area }
+        // Ignore stale hinge values after lock/sleep. Mode dimensions are
+        // physical pixels, not the virtual desktop's DPI/resolution.
+        val angle = hingeAngle?.takeIf {
+            latestPhysicalHingeAt?.let { at -> now - at in 0L..2_000L } == true
+        }
+        val samsungFoldModel = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+            Build.MODEL.uppercase().filter(Char::isLetterOrDigit).startsWith("SMF9")
+        val decision = foldClosePolicy.observe(
+            true, now, angle, panel, largestPanel,
+            foldingApiFoldable == true &&
+                SystemClock.uptimeMillis() - foldingApiLastSuccessAt < 1_500L,
+            samsungFoldModel || isKnownFold8Hardware(),
+        )
+        if (decision == FoldClosePolicy.Decision.STOP) {
+            OperationLog.i(this, "FoldState", "fully folded; stopping desktop reason=$reason")
+            stop()
+        } else if (decision == FoldClosePolicy.Decision.WAIT && !foldCloseCheckScheduled) {
+            foldCloseCheckScheduled = true
+            val generation = foldCloseGeneration
+            foldCloseHandler.postDelayed({
+                if (generation != foldCloseGeneration) return@postDelayed
+                foldCloseCheckScheduled = false
+                checkFoldClose("settled $reason")
+            }, FoldClosePolicy.DEBOUNCE_MS)
+        }
+        return decision
+    }
+
+    private fun deferUnlockForFoldCheck(reason: String): Boolean {
+        return when (checkFoldClose(reason)) {
+            FoldClosePolicy.Decision.KEEP -> false
+            FoldClosePolicy.Decision.STOP -> true
+            FoldClosePolicy.Decision.WAIT -> {
+                val generation = screenLifecycleGeneration
+                if (foldCloseUnlockRetryGeneration != generation) {
+                    foldCloseUnlockRetryGeneration = generation
+                    foldCloseHandler.postDelayed({
+                        if (foldCloseUnlockRetryGeneration == generation) {
+                            foldCloseUnlockRetryGeneration = null
+                        }
+                        if (active && suspendedForLockScreen &&
+                            generation == screenLifecycleGeneration
+                        ) {
+                            resumeAfterUnlock(reason)
+                        }
+                    }, FoldClosePolicy.DEBOUNCE_MS)
+                }
+                true
+            }
+        }
+    }
+
     private fun suspendForLockScreen() {
         if (suspendedForLockScreen) {
             screenLifecycleGeneration += 1
@@ -11609,6 +11741,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         unlockResumeScheduled = false
         suspendedConfig = Config(targetWidth, targetHeight, density, secureDisplay, showSystemDecorations)
         suspendedKeyboardDeckStyle = keyboardDeckStyle.takeIf { laptopModeActive }
+        foldCloseSuspendedIndependentOutput = isFoldCloseEnabled() && hasIndependentFoldCloseOutput()
         suspendedForLockScreen = true
         stopHostDisplayMonitor()
         setPhoneNavigationDisabled(false)
@@ -11629,6 +11762,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
         if (!suspendedForLockScreen || unlockResumeScheduled) return
         // Never turn an Auto-only session into a phone desktop.
         if (autoOnlySession) { suspendedForLockScreen = false; return }
+        if (deferUnlockForFoldCheck("before unlock resume")) return
         val previous = suspendedConfig ?: return
         val bounds = windowManager?.currentWindowMetrics?.bounds
         val config = if (shouldFollowHostDisplay() && bounds != null &&
@@ -11647,6 +11781,10 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
             if (!suspendedForLockScreen || !unlockResumeScheduled ||
                 generation != screenLifecycleGeneration
             ) return@postDelayed
+            // Cover hand-off may complete after USER_PRESENT. Check again
+            // immediately before recreating the desktop.
+            unlockResumeScheduled = false
+            if (deferUnlockForFoldCheck("before session recreation")) return@postDelayed
             Log.i(logTag, "unlock resume executing reason=$reason screenGeneration=$generation")
             val styleToRestore = suspendedKeyboardDeckStyle
             start(config)
@@ -14153,6 +14291,7 @@ class MirrorService : AccessibilityService(), SurfaceHolder.Callback {
     private fun stop() {
         if (stopping) return
         stopping = true
+        resetFoldCloseMonitor()
         if (coverDisplayController.state().backButtonsActive) {
             coverDisplayController.stopBackButtonMode { }
         }

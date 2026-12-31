@@ -222,6 +222,8 @@
   "uiDisplayCategory": "Дисплей",
   "foldableLaptopMode": "Автоопределение режима ноутбука",
   "foldableLaptopModeDescription": "Автоматически включать режим ноутбука при поддерживаемом угле сгиба",
+  "foldableStopOnClose": "Завершать рабочий стол при полном складывании",
+  "foldableStopOnCloseDescription": "При полном складывании сеанс рабочего стола завершается. При блокировке раскрытого устройства сеанс возобновляется.",
   "topologyNoDisplays": "Нет дисплеев для размещения",
   "topologyUnavailable": "Топология дисплеев недоступна на этом устройстве",
   "displaySettingsTitle": "Настройки дисплея",

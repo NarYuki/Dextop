@@ -222,6 +222,8 @@
   "uiDisplayCategory": "ディスプレイ",
   "foldableLaptopMode": "ラップトップモードを自動で検知",
   "foldableLaptopModeDescription": "折りたたみ角度を検知して、ラップトップモードを自動で有効にします",
+  "foldableStopOnClose": "端末を完全に閉じたらデスクトップを終了",
+  "foldableStopOnCloseDescription": "完全に閉じるとデスクトップセッションを終了します。開いたまま画面をロックした場合はセッションを再開します。",
   "topologyNoDisplays": "配置できるディスプレイがありません",
   "topologyUnavailable": "この端末ではディスプレイトポロジーを利用できません",
   "displaySettingsTitle": "ディスプレイ設定",

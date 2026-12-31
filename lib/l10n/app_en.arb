@@ -222,6 +222,8 @@
   "uiDisplayCategory": "Display",
   "foldableLaptopMode": "Automatically detect laptop mode",
   "foldableLaptopModeDescription": "Automatically enable laptop mode when a supported fold angle is detected",
+  "foldableStopOnClose": "Stop desktop when folded closed",
+  "foldableStopOnCloseDescription": "Ends the desktop session on a full fold. Locking the phone while open still resumes the session.",
   "topologyNoDisplays": "No displays are available to arrange",
   "topologyUnavailable": "Display topology is unavailable on this device",
   "displaySettingsTitle": "Display settings",

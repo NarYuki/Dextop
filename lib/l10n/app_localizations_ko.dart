@@ -697,6 +697,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '지원되는 접힘 각도를 감지하면 노트북 모드를 자동으로 켭니다';
 
   @override
+  String get foldableStopOnClose => '기기를 완전히 접으면 데스크톱 종료';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      '기기를 완전히 접으면 데스크톱 세션을 종료합니다. 펼친 상태에서 화면을 잠그면 세션이 다시 시작됩니다.';
+
+  @override
   String get topologyNoDisplays => '배치할 수 있는 디스플레이가 없습니다';
 
   @override

@@ -729,6 +729,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Activar automaticamente o modo portátil quando for detectado um ângulo de dobra suportado';
 
   @override
+  String get foldableStopOnClose => 'Parar o ambiente de trabalho ao fechar o dispositivo';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      'Termina a sessão ao fechar completamente o dispositivo. Bloquear o ecrã com o dispositivo aberto permite retomar a sessão.';
+
+  @override
   String get topologyNoDisplays =>
       'Não existem ecrãs disponíveis para organizar';
 
@@ -4069,6 +4076,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get foldableLaptopModeDescription =>
       'Activar automaticamente o modo portátil quando for detectado um ângulo de dobra suportado';
+
+  @override
+  String get foldableStopOnClose => 'Encerrar a área de trabalho ao fechar o dispositivo';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      'Encerra a sessão ao fechar completamente o dispositivo. Bloquear a tela com o dispositivo aberto mantém a retomada da sessão.';
 
   @override
   String get topologyNoDisplays =>

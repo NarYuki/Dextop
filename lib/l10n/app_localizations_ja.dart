@@ -693,6 +693,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '折りたたみ角度を検知して、ラップトップモードを自動で有効にします';
 
   @override
+  String get foldableStopOnClose => '端末を完全に閉じたらデスクトップを終了';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      '完全に閉じるとデスクトップセッションを終了します。開いたまま画面をロックした場合はセッションを再開します。';
+
+  @override
   String get topologyNoDisplays => '配置できるディスプレイがありません';
 
   @override
