@@ -1439,6 +1439,18 @@ abstract class AppLocalizations {
   /// **'折りたたみ角度を検知して、ラップトップモードを自動で有効にします'**
   String get foldableLaptopModeDescription;
 
+  /// No description provided for @foldableStopOnClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'端末を完全に閉じたらデスクトップを終了'**
+  String get foldableStopOnClose;
+
+  /// No description provided for @foldableStopOnCloseDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'完全に閉じるとデスクトップセッションを終了します。開いたまま画面をロックした場合はセッションを再開します。'**
+  String get foldableStopOnCloseDescription;
+
   /// No description provided for @topologyNoDisplays.
   ///
   /// In ja, this message translates to:

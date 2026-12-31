@@ -218,6 +218,8 @@
   "uiDisplayCategory": "Visualização",
   "foldableLaptopMode": "Detecta automaticamente o modo portátil",
   "foldableLaptopModeDescription": "Activar automaticamente o modo portátil quando for detectado um ângulo de dobra suportado",
+  "foldableStopOnClose": "Encerrar a área de trabalho ao fechar o dispositivo",
+  "foldableStopOnCloseDescription": "Encerra a sessão ao fechar completamente o dispositivo. Bloquear a tela com o dispositivo aberto mantém a retomada da sessão.",
   "topologyNoDisplays": "Não existem ecrãs disponíveis para organizar",
   "topologyUnavailable": "A topologia da exibição não está disponível neste dispositivo",
   "displayMagnification": "Ampliação da área de trabalho",

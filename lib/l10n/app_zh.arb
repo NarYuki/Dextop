@@ -222,6 +222,8 @@
   "uiDisplayCategory": "显示器",
   "foldableLaptopMode": "自动检测笔记本模式",
   "foldableLaptopModeDescription": "检测到支持的折叠角度时自动启用笔记本模式",
+  "foldableStopOnClose": "完全合上设备时停止桌面",
+  "foldableStopOnCloseDescription": "完全合上设备时结束桌面会话。设备展开时锁屏仍可恢复会话。",
   "topologyNoDisplays": "没有可排列的显示器",
   "topologyUnavailable": "此设备不支持显示器拓扑",
   "displaySettingsTitle": "显示设置",

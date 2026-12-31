@@ -683,6 +683,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get foldableLaptopModeDescription => '检测到支持的折叠角度时自动启用笔记本模式';
 
   @override
+  String get foldableStopOnClose => '完全合上设备时停止桌面';
+
+  @override
+  String get foldableStopOnCloseDescription =>
+      '完全合上设备时结束桌面会话。设备展开时锁屏仍可恢复会话。';
+
+  @override
   String get topologyNoDisplays => '没有可排列的显示器';
 
   @override

@@ -46,6 +46,7 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
   var appsLoading = false;
   var foldableAuto = false;
   var foldableLaptopMode = false;
+  var stopDesktopOnFoldClose = false;
   var foldableDevice = false;
   var coverDisplayEnabled = false;
   var threeFingerGesture = 'menu';
@@ -200,6 +201,8 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
           .toList();
       foldableAuto = savedFoldableAuto ?? isFoldableDevice;
       foldableLaptopMode = savedLaptopMode ?? false;
+      stopDesktopOnFoldClose =
+          preferences.getBool('foldable_stop_on_close') ?? false;
       foldableDevice = isFoldableDevice;
       coverDisplayEnabled = resolvedCoverDisplay;
       threeFingerGesture =
@@ -729,6 +732,12 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
     setState(() => foldableLaptopMode = value);
   }
 
+  Future<void> updateStopDesktopOnFoldClose(bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('foldable_stop_on_close', value);
+    if (mounted) setState(() => stopDesktopOnFoldClose = value);
+  }
+
   Future<void> updateCoverDisplay(bool value) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('cover_display_enabled', value);
@@ -1115,6 +1124,15 @@ class _DextopFeaturesPageState extends State<DextopFeaturesPage> {
                     subtitle:
                         currentLocalizations().foldableLaptopModeDescription,
                   ),
+                  if (foldableDevice)
+                    DextopToggle(
+                      value: stopDesktopOnFoldClose,
+                      onChanged: updateStopDesktopOnFoldClose,
+                      icon: M3EIcons.devices_fold_rounded,
+                      title: currentLocalizations().foldableStopOnClose,
+                      subtitle:
+                          currentLocalizations().foldableStopOnCloseDescription,
+                    ),
                   if (foldableDevice)
                     DextopToggle(
                       value: coverDisplayEnabled,
