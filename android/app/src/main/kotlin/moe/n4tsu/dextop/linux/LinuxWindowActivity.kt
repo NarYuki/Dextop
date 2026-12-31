@@ -49,6 +49,8 @@ internal open class LinuxWindowActivity : Activity() {
         /** Keys Android keeps (navigation and volume). */
         private val SYSTEM_KEYS = setOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
             KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_POWER)
+        /** The Linux settings read last, so a new window opens with its bars as chosen. */
+        private var lastSettings: org.json.JSONObject? = null
         private const val KEY_BACKSPACE = 14
         private const val KEY_ENTER = 28
     }
@@ -221,8 +223,9 @@ internal open class LinuxWindowActivity : Activity() {
         setContentView(root)
         // Android draws apps edge to edge; the X window stays clear of the bars, the cutout and the keyboard.
         root.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
-                android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+            // Hidden bars report no insets; the camera's strip is given up only when chosen (see [LinuxWindowBars]).
+            val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime() or
+                if (barsHidden && windowBars.usesCameraArea) 0 else android.view.WindowInsets.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             // A keyboard that opened by itself closes again; one closed by the user needs ✏️ to return.
             val ime = insets.isVisible(android.view.WindowInsets.Type.ime())
@@ -250,6 +253,7 @@ internal open class LinuxWindowActivity : Activity() {
         }
 
         launchDesktop = intent.getStringExtra(EXTRA_DESKTOP)
+        applyBars()
         launchLabel = intent.getStringExtra(EXTRA_LABEL)
         launchIcon = intent.getByteArrayExtra(EXTRA_ICON)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
         statusTitle.text = launchLabel.orEmpty()
@@ -268,6 +272,40 @@ internal open class LinuxWindowActivity : Activity() {
             desktop != null && savedInstanceState == null -> LinuxAndroidWindows.startApplication(this, container, desktop)
             else -> finish()
         }
+    }
+
+    private var windowBars = LinuxWindowBars.SHOWN
+    /** In split screen and floating windows the bars belong to the whole screen, and stay. */
+    private val barsHidden get() = windowBars.hidden && !isInMultiWindowMode
+
+    /** Shows or hides Android's bars as chosen for this application; a swipe from the edge shows them for a moment. */
+    private fun applyBars() {
+        windowBars = LinuxWindowBars.resolve(lastSettings, container, launchDesktop ?: bound?.desktopId)
+        val controller = window.insetsController ?: return
+        val types = android.view.WindowInsets.Type.systemBars()
+        if (barsHidden) {
+            controller.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(types)
+        } else controller.show(types)
+        root.requestApplyInsets()
+    }
+
+    /** Reads the setting again, so a change applies when returning to an open window. */
+    private fun refreshBars() {
+        LinuxContainerClient.call(this, { it.linuxSettings() }, { json ->
+            lastSettings = runCatching { org.json.JSONObject(json) }.getOrNull() ?: lastSettings
+            if (!isDestroyed) applyBars()
+        }, {})
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::root.isInitialized) refreshBars()
+    }
+
+    override fun onMultiWindowModeChanged(inMultiWindow: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(inMultiWindow, newConfig)
+        if (::root.isInitialized) applyBars()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -307,6 +345,7 @@ internal open class LinuxWindowActivity : Activity() {
             info.appLabel = info.appLabel ?: launchLabel
             info.appIcon = info.appIcon ?: launchIcon
         }
+        applyBars()
         // Keep the window identity even if Android recreates this task.
         intent.putExtra(EXTRA_XID, xid)
         LinuxAndroidWindows.attached(this, container, xid)
