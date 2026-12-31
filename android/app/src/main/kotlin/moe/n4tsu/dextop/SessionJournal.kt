@@ -131,7 +131,7 @@ internal class SessionJournal(private val context: Context) {
     fun deferPhoneRotation(deadline: Long, bootCount: Int) {
         check(preferences.edit().putLong("phone_rotation_return_deadline", deadline)
             .putInt("phone_rotation_return_boot", bootCount).commit()) {
-            "Unable to persist deferred phone rotation"
+            localText("uiUnableToPersistTheDextopRecoveryJournal")
         }
     }
 
@@ -160,7 +160,7 @@ internal class SessionJournal(private val context: Context) {
     fun completePhoneRotation() {
         val editor = preferences.edit()
         preferences.all.keys.filter { it.startsWith("phone_rotation_") }.forEach { editor.remove(it) }
-        check(editor.commit()) { "Unable to clear the restored phone rotation snapshot" }
+        check(editor.commit()) { localText("uiUnableToDiscardPersistedSystemSettingSnapshots") }
     }
 
     fun restoreSystemSettings(): Boolean {

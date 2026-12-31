@@ -271,7 +271,7 @@ internal class PhoneRotationController(
                 ?: type.methods.firstOrNull {
                     it.name == "isRotationFrozen" && it.parameterTypes.isEmpty()
                 }?.invoke(service) as? Boolean
-                ?: error("Unable to read the phone's rotation lock")
+                ?: error(localText("uiUnableToRestoreTheDeviceState"))
         }
         val rotation = angle?.toIntOrNull()?.takeIf { it in 0..3 }
             ?: context.getSystemService(android.hardware.display.DisplayManager::class.java)
@@ -292,13 +292,13 @@ internal class PhoneRotationController(
             // Backward compatibility for a journal written by an older build.
             if (original.frozen) setFrozen(original.rotation) else thaw()
         } else {
-            check(original.userId == userId()) { "Phone rotation belongs to a different Android user" }
+            check(original.userId == userId()) { localText("uiUnableToRestoreTheDeviceState") }
             val modeBefore = readSetting("system", Settings.System.ACCELEROMETER_ROTATION)
             val angleBefore = readSetting("system", Settings.System.USER_ROTATION)
             val postureBefore = runCatching { readSetting("secure", PhoneRotationPolicy.POSTURE_LOCK) }.getOrNull()
             if (preferDirect) {
                 check(PhoneRotationPolicy.stillOwned(original, modeBefore, angleBefore, sessionJournal.forcedPhoneRotation())) {
-                    "Rotation preference changed before restore"
+                    localText("uiUnableToRestoreTheDeviceState")
                 }
             }
             val writes = PhoneRotationPolicy.restoreWrites(original, panel(), modeBefore, angleBefore, postureBefore)
@@ -318,7 +318,7 @@ internal class PhoneRotationController(
                 }
                 if (!preferDirect) {
                     check(shell() && readSetting(write.namespace, write.key) == write.value) {
-                        "Unable to restore phone rotation setting ${write.key}"
+                        InlineStrings.format(localText("uiUnableToRestore0"), write.key)
                     }
                     continue
                 }
@@ -340,7 +340,7 @@ internal class PhoneRotationController(
                             val display = defaultDisplay()
                             check(display?.state == Display.STATE_ON &&
                                 !PhoneRotationPolicy.mustWaitForPanel(original, panel(display))) {
-                                "Original display is no longer active"
+                                localText("uiTheActiveDisplayIsUnavailableForOrientationChange")
                             }
                             check(original.userId == userId())
                         },

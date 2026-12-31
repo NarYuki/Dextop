@@ -90,6 +90,9 @@ internal object PhoneRotationPolicy {
             (mode == "0" && forcedAngle != null && angle == forcedAngle)
 
     enum class WriteRoute { UNCHANGED, DIRECT, SHELL }
+    private enum class WriteFailure { PREFERENCE_CHANGED_BEFORE_WRITE, PREFERENCE_CHANGED_DURING_WRITE,
+        PREFERENCE_CHANGED_BEFORE_FALLBACK, READBACK_FAILED }
+    private fun rejectWrite(reason: WriteFailure): Nothing = throw IllegalStateException(reason.name)
 
     fun canWriteDirectly(write: Write, granted: Boolean): Boolean =
         granted && write.value != null && write.namespace == "system" &&
@@ -107,20 +110,20 @@ internal object PhoneRotationPolicy {
     ): WriteRoute {
         val before = read()
         if (before == write.value) return WriteRoute.UNCHANGED
-        check(before == expectedBefore) { "Rotation preference changed before restore" }
+        if (before != expectedBefore) rejectWrite(WriteFailure.PREFERENCE_CHANGED_BEFORE_WRITE)
         if (directAllowed) {
             checkPanel()
             runCatching(direct)
             val afterDirect = read()
             if (afterDirect == write.value) return WriteRoute.DIRECT
-            check(afterDirect == before) { "Rotation preference changed while restoring" }
+            if (afterDirect != before) rejectWrite(WriteFailure.PREFERENCE_CHANGED_DURING_WRITE)
         }
         checkPanel()
         val beforeShell = read()
         if (beforeShell == write.value) return if (directAllowed) WriteRoute.DIRECT else WriteRoute.UNCHANGED
-        check(beforeShell == before) { "Rotation preference changed before fallback" }
+        if (beforeShell != before) rejectWrite(WriteFailure.PREFERENCE_CHANGED_BEFORE_FALLBACK)
         val success = shell()
-        check(success && read() == write.value) { "Unable to restore phone rotation setting ${write.key}" }
+        if (!success || read() != write.value) rejectWrite(WriteFailure.READBACK_FAILED)
         return WriteRoute.SHELL
     }
 

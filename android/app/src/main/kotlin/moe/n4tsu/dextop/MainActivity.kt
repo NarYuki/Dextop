@@ -1203,7 +1203,7 @@ open class MainActivity : FlutterActivity() {
             journal.restoreSystemSettings()
             restoreOrientation()
             check(PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)) {
-                "Open the original phone display to restore its rotation"
+                localText("uiTheActiveDisplayIsUnavailableForOrientationChange")
             }
             // Recovery restores Dextop-owned display and system settings only.
             // Accessibility is a user-managed permission; removing this app
@@ -1214,7 +1214,7 @@ open class MainActivity : FlutterActivity() {
                     "cmd", "statusbar", "send-disable-flag", "none"
                 )
             }
-            check(journal.clear()) { "Phone rotation recovery is still pending" }
+            check(journal.clear()) { localText("uiUnableToRestoreTheDeviceState") }
             getSharedPreferences("dextop_cleanup_state", MODE_PRIVATE).edit()
                 .putBoolean("cleanup_pending", false)
                 .putBoolean("paused_by_user", false)
@@ -1287,7 +1287,7 @@ open class MainActivity : FlutterActivity() {
             journal.restoreSystemSettings()
             restoreOrientation()
             check(PhoneRotationController.restoreRecorded(this, PrivilegedAccess(logTag), journal)) {
-                "Open the original phone display to restore its rotation"
+                localText("uiTheActiveDisplayIsUnavailableForOrientationChange")
             }
             // Keep the user's AccessibilityService selection intact. Restore
             // permission must not turn off Dextop on builds that require the
@@ -1296,7 +1296,7 @@ open class MainActivity : FlutterActivity() {
                 val access = PrivilegedAccess(logTag)
                 access.execute("cmd", "statusbar", "send-disable-flag", "none")
             }
-            check(journal.clear()) { "Phone rotation recovery is still pending" }
+            check(journal.clear()) { localText("uiUnableToRestoreTheDeviceState") }
             getSharedPreferences("dextop_cleanup_state", MODE_PRIVATE).edit()
                 .putBoolean("cleanup_pending", false)
                 .putBoolean("paused_by_user", false)
