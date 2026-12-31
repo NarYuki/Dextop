@@ -721,10 +721,10 @@ internal class AutoDisplaySession(private val activity: Context) {
                         it
                     )
                 }
-            sessionJournal.clear()
+            val cleanupComplete = sessionJournal.clear()
             activity.getSharedPreferences("dextop_cleanup_state", Context.MODE_PRIVATE)
                 .edit()
-                .putBoolean("cleanup_pending", false)
+                .putBoolean("cleanup_pending", !cleanupComplete)
                 .putBoolean("paused_by_user", false)
                 .remove("paused_workspace")
                 .putLong("verified_at", System.currentTimeMillis())
@@ -819,10 +819,10 @@ internal class AutoDisplaySession(private val activity: Context) {
         if (!phoneStillOwnsEnvironment) {
             desktopConfigurator?.let { runCatching { it.restore() } }
             runCatching { sessionJournal.restoreSystemSettings() }
-            sessionJournal.clear()
+            val cleanupComplete = sessionJournal.clear()
             activity.getSharedPreferences("dextop_cleanup_state", Context.MODE_PRIVATE)
                 .edit()
-                .putBoolean("cleanup_pending", false)
+                .putBoolean("cleanup_pending", !cleanupComplete)
                 .putBoolean("paused_by_user", false)
                 .remove("paused_workspace")
                 .putLong("verified_at", System.currentTimeMillis())
